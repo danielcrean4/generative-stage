@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # The checks, one part per argument (default: all but e2e). CI, the container and a developer run the same lines.
-#   scripts/check.sh [pipeline] [server] [ui] [e2e] [all]
+#   scripts/check.sh [pipeline] [stage] [server] [ui] [e2e] [all]
 # Needs ./install.sh --dev first. The pipeline part uses a scratch machine config naming the tools environment. The server part uses the tools environment so the stand-in walkthroughs run
 # rather than skip. The e2e part needs a browser: npx playwright install chromium.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 ROOT="$PWD"
 export GENSTAGE_TEST_TOOLS_PYTHON="${GENSTAGE_TEST_TOOLS_PYTHON:-$ROOT/.venv-tools/bin/python}"
-parts=("$@"); [ ${#parts[@]} -gt 0 ] || parts=(pipeline server ui)
-[ "${parts[0]}" != all ] || parts=(pipeline server ui e2e)
+parts=("$@"); [ ${#parts[@]} -gt 0 ] || parts=(pipeline stage server ui)
+[ "${parts[0]}" != all ] || parts=(pipeline stage server ui e2e)
 for part in "${parts[@]}"; do
   echo "=== $part"
   case "$part" in
@@ -19,9 +19,12 @@ for part in "${parts[@]}"; do
       printf '{"tools_python": "%s"}\n' "$ROOT/.venv-tools/bin/python" > "$scratch/machine.json"
       GENSTAGE_MACHINE_CONFIG="$scratch/machine.json" "$ROOT/.venv-tools/bin/python" -m unittest discover -s pipeline/tests
       rm -rf "$scratch" ;;
+    stage)
+      # The generation spool's tests (stage/tests): the echo stand-in kind and a stand-in plugin, no model, no GPU.
+      "$ROOT/.venv-tools/bin/python" -m unittest discover -s stage/tests -t . ;;
     server)
       cd "$ROOT/server"
-      uv run --no-sync ruff check . ../core ../export
+      uv run --no-sync ruff check . ../core ../export ../stage
       uv run --no-sync mypy
       uv run --no-sync pytest -q -rs ;;
     ui)

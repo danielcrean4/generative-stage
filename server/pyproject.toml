@@ -44,7 +44,7 @@ ignore = ["E501"]
 "tests/test_dialogue_api.py" = ["F811"]  # reuses the api and project fixtures of test_api_v1
 
 [tool.mypy]
-files = ["authoring", "tools", "mcp_server", "../core", "../export"]
+files = ["authoring", "tools", "mcp_server", "../core", "../export", "../stage"]
 strict = true
 cache_dir = "/tmp/.mypy_cache"
 python_version = "3.12"
@@ -59,3 +59,22 @@ cache_dir = "/tmp/.pytest_cache"
 module = ["adapter_config", "adapter_run", "host", "kit_table", "param_gates", "param_run", "pipeline_file", "pipeline_resolve"]
 ignore_missing_imports = true
 follow_imports = "skip"
+
+[[tool.mypy.overrides]]
+# The generation spool (../stage) is plain, unannotated Python carried over as it was: its bodies are checked, its
+# signatures are not yet annotated. Annotate a module and drop it from this list.
+module = ["stage", "stage.*"]
+disallow_untyped_defs = false
+disallow_incomplete_defs = false
+disallow_untyped_calls = false
+check_untyped_defs = true
+
+[[tool.mypy.overrides]]
+# The spool's tests patch module attributes and poke at internals; ruff covers them.
+module = ["stage.tests.*"]
+ignore_errors = true
+
+[[tool.mypy.overrides]]
+# Pillow draws the spool's contact sheet; it is in the tools environment, not the server's.
+module = ["PIL"]
+ignore_missing_imports = true

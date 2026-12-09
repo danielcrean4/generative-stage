@@ -15,6 +15,8 @@ the home folder; a relative value is taken from the file's folder.
                       runs, say) keep one file per run, named by its pid; a GPU job waits while one names a live
                       process. Default: `busy` beside the gpu_lock file
     icon_dir          working folder of icon_batch.py
+    stage_plugins     optional: list of directories or importable module paths whose job kinds `bin/stage` loads (docs/stage.md);
+                      a relative `./dir` is taken from the file's folder
 """
 import json
 import os
@@ -24,7 +26,7 @@ from pathlib import Path
 CONFIG_ENV = "GENSTAGE_MACHINE_CONFIG"
 DEFAULT_NAME = "machine.json"  # in ~/.config/generative-stage
 KEYS = ("gpu_lock", "gpu_busy_dir", "icon_dir", "tools_python")  # path keys
-VALUE_KEYS = ("adapters", "defaults")  # structured keys; adapter_config.py validates them
+VALUE_KEYS = ("adapters", "defaults", "stage_plugins")  # structured keys; adapter_config.py validates them
 
 
 class MachineError(RuntimeError):

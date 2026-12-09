@@ -36,7 +36,9 @@ def start(found: Running, when: str | None = None) -> tuple[dict[str, Any], str]
 
 
 def test_the_machine_config_names_the_spool_command(tmp_path: Path) -> None:
-    assert parse_machine_config({}, "x", tmp_path, tmp_path).stage_command == ()
+    default = parse_machine_config({}, "x", tmp_path, tmp_path).stage_command
+    assert len(default) == 1 and default[0].endswith("bin/stage")  # this repository's own spool CLI
+    assert parse_machine_config({"stage_command": []}, "x", tmp_path, tmp_path).stage_command == ()
     one = parse_machine_config({"stage_command": "/x/bin/stage"}, "x", tmp_path, tmp_path)
     assert one.stage_command == ("/x/bin/stage",)
     with pytest.raises(ConfigError, match="stage_command"):
@@ -155,6 +157,10 @@ def test_tonight_without_a_spool_is_refused_and_now_still_runs_at_once(
     tmp_path: Path, bare_pipeline_environment: Path
 ) -> None:
     found = Running(tmp_path)
+    found.config = replace(
+        found.config, stage_command=()
+    )  # the default is this repository's bin/stage
+    found.set_config(found.config)
     try:
         record = entity(found.api, found.project, "prop", "Key")
         route = f"{found.project}/entities/{record['id']}/jobs"

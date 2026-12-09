@@ -13,6 +13,9 @@ from pathlib import Path
 
 ENV_VAR = "GENSTAGE_SERVER_CONFIG"
 DEFAULT_NAME = "server.json"  # in ~/.config/generative-stage (under ~/.config/generative-stage)
+DEFAULT_STAGE_COMMAND = (
+    Path(__file__).resolve().parents[2] / "bin" / "stage"
+)  # this repository's own spool CLI
 BUILT_IN = "built-in defaults (no machine config file found)"
 
 # Every path key. data_dir defaults to the data folder (default_data_dir); runs_root and
@@ -20,7 +23,11 @@ BUILT_IN = "built-in defaults (no machine config file found)"
 PATH_KEYS = ("data_dir", "runs_root", "registry_file", "results_feed")
 # Keys of the pipeline's own machine settings (docs/machine_settings.md). One file may serve both, so they are accepted
 # and checked here but not used: the server runs pipelines through the pipeline's own config.
-SHARED_KEYS = ("gpu_lock", "tools_python", "icon_dir")
+SHARED_KEYS = (
+    "gpu_lock",
+    "tools_python",
+    "icon_dir",
+)  # (stage_plugins is shared too: read by bin/stage, not here)
 # Keys an earlier version of this tool read. A file shared with that version may still hold them:
 # they are accepted, ignored and named in `notes`, which the server prints at start.
 RETIRED_KEYS = {
@@ -31,7 +38,7 @@ RETIRED_KEYS = {
     "(docs/adapters.md)",
     "staging_root": "runs no longer stage inputs outside their run folder",
 }
-KNOWN_KEYS = (*PATH_KEYS, "person", "stage_command", *SHARED_KEYS, *RETIRED_KEYS)
+KNOWN_KEYS = (*PATH_KEYS, "person", "stage_command", "stage_plugins", *SHARED_KEYS, *RETIRED_KEYS)
 
 
 class ConfigError(RuntimeError):
@@ -51,7 +58,7 @@ class MachineConfig:
     )
     stage_command: tuple[
         str, ...
-    ] = ()  # the generation spool's CLI (`bin/stage`): what Tonight enqueues to
+    ] = ()  # the generation spool's CLI (default: this repository's `bin/stage`): what Tonight enqueues to
 
 
 def _fail(source: str, key: str, problem: str) -> ConfigError:
@@ -85,7 +92,7 @@ def parse_machine_config(raw: object, source: str, base: Path, home: Path) -> Ma
     person = raw.get("person")
     if person is not None and (not isinstance(person, str) or not person.strip()):
         raise _fail(source, "person", f"expected a name, got {person!r}")
-    command = raw.get("stage_command", [])
+    command = raw.get("stage_command", [str(DEFAULT_STAGE_COMMAND)])
     if isinstance(command, str):
         command = [command]
     if not isinstance(command, list) or not all(isinstance(c, str) and c for c in command):

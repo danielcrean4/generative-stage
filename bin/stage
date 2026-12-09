@@ -1,0 +1,8 @@
+#!/bin/bash
+# The stage CLI. Runs under the tools python (Pillow for contact sheets) when .venv-tools is there.
+# GENSTAGE_ROOT names a checkout whose .venv-tools to use; this checkout's own is tried first.
+here="$(cd "$(dirname "$0")/.." && pwd)"
+for g in "$here" "${GENSTAGE_ROOT:-}"; do
+  [ -n "$g" ] && [ -x "$g/.venv-tools/bin/python" ] && py="$g/.venv-tools/bin/python" && break
+done
+PYTHONPATH="$here${PYTHONPATH:+:$PYTHONPATH}" exec "${py:-python3}" -m stage "$@"
