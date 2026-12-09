@@ -17,7 +17,7 @@ BUILT_IN = "built-in defaults (no machine config file found)"
 
 # Every path key. data_dir defaults to the data folder (default_data_dir); runs_root and
 # registry_file hang off data_dir unless the file sets them.
-PATH_KEYS = ("data_dir", "runs_root", "registry_file")
+PATH_KEYS = ("data_dir", "runs_root", "registry_file", "results_feed")
 # Keys of the pipeline's own machine settings (docs/machine_settings.md). One file may serve both, so they are accepted
 # and checked here but not used: the server runs pipelines through the pipeline's own config.
 SHARED_KEYS = ("gpu_lock", "tools_python", "icon_dir")
@@ -31,7 +31,7 @@ RETIRED_KEYS = {
     "(docs/adapters.md)",
     "staging_root": "runs no longer stage inputs outside their run folder",
 }
-KNOWN_KEYS = (*PATH_KEYS, *SHARED_KEYS, *RETIRED_KEYS)
+KNOWN_KEYS = (*PATH_KEYS, "person", "stage_command", *SHARED_KEYS, *RETIRED_KEYS)
 
 
 class ConfigError(RuntimeError):
@@ -45,6 +45,13 @@ class MachineConfig:
     runs_root: Path
     registry_file: Path  # the editable list of world-model projects (core/registry.py)
     notes: tuple[str, ...] = ()  # one line per retired key found in the file
+    person: str | None = None  # who this computer's person is: the `by` of an approval mark
+    results_feed: Path | None = (
+        None  # a results.jsonl, or a folder holding one: the Inbox's overnight runs
+    )
+    stage_command: tuple[
+        str, ...
+    ] = ()  # the generation spool's CLI (`bin/stage`): what Tonight enqueues to
 
 
 def _fail(source: str, key: str, problem: str) -> ConfigError:
@@ -75,6 +82,16 @@ def parse_machine_config(raw: object, source: str, base: Path, home: Path) -> Ma
             paths[key] = _path(source, key, value, base)
     if "data_dir" not in paths:
         paths["data_dir"] = default_data_dir(home)
+    person = raw.get("person")
+    if person is not None and (not isinstance(person, str) or not person.strip()):
+        raise _fail(source, "person", f"expected a name, got {person!r}")
+    command = raw.get("stage_command", [])
+    if isinstance(command, str):
+        command = [command]
+    if not isinstance(command, list) or not all(isinstance(c, str) and c for c in command):
+        raise _fail(
+            source, "stage_command", "expected a path to the stage CLI, or a list of command words"
+        )
     for key in SHARED_KEYS:
         if key in raw:
             _path(source, key, raw[key], base)  # checked, not kept
@@ -85,7 +102,13 @@ def parse_machine_config(raw: object, source: str, base: Path, home: Path) -> Ma
         for key, why in RETIRED_KEYS.items()
         if key in raw
     )
-    return MachineConfig(source=source, notes=notes, **paths)
+    return MachineConfig(
+        source=source,
+        notes=notes,
+        person=person.strip() if person else None,
+        stage_command=tuple(command),
+        **paths,
+    )
 
 
 def default_data_dir(home: Path) -> Path:

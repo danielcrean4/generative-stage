@@ -100,6 +100,32 @@ export interface Choice {
   chosen_at: string;
 }
 
+/** A person's mark on a job record, or `{by, on, note}` of a no (docs/approval.md). */
+export interface Mark {
+  by: string;
+  on: string;
+  note?: string;
+}
+
+/** Where a generated asset stands: the answer of .../chosen/{slot}/approval and the Inbox rows' `approval`. */
+export interface Approval {
+  state: 'approved' | 'rejected' | 'not_approved' | 'no_record';
+  record?: string;
+  approval?: Mark;
+  rejection?: Mark;
+  installed?: { on?: string; commit?: string };
+  /** Set when choosing worked but the mark could not be written (for example `person_not_set`). */
+  problem?: string;
+  message?: string;
+}
+
+/** The picture of a record in a list (GET .../pictures): its chosen image, or a 3D file to draw a still of. */
+export interface Picture {
+  url: string;
+  type: 'image' | 'model';
+  slot: string;
+}
+
 export type Verdict = 'pass' | 'review' | 'fail';
 
 /** A candidate a job made (GET .../entities/{id}/jobs). `candidate` is its path inside the run. */
@@ -108,6 +134,8 @@ export interface JobCandidate {
   job_id: string;
   candidate: string | null;
   verdict: Verdict | null;
+  /** The main reason the gate did not simply pass, in words ("3 pieces, limit 1"). */
+  reason?: string | null;
   note: string;
   created_at: string;
 }
@@ -119,7 +147,7 @@ export interface RunStep {
   status: 'pending' | 'running' | 'succeeded' | 'failed' | 'skipped';
 }
 
-export type RunStatus = 'queued' | 'running' | 'succeeded' | 'failed';
+export type RunStatus = 'waiting' | 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled';
 
 export interface JobRun {
   id: string;
@@ -129,7 +157,7 @@ export interface JobRun {
 }
 
 export interface JobView {
-  job: { id: string; entity_id: string; entity_revision: number };
+  job: { id: string; entity_id: string; entity_revision: number; recipe?: { content_snapshot?: { kind?: string } } };
   candidates: JobCandidate[];
   /** Newest first. Absent in older fixtures. */
   runs?: JobRun[];
@@ -171,8 +199,12 @@ export interface Adapter {
 
 /** What POST .../entities/{id}/jobs takes. */
 export interface JobRequest {
+  /** `tonight` holds the run for the night window; absent or `now` starts it at once. */
+  when?: 'now' | 'tonight';
   pipeline: string;
   prompt: string;
+  /** The run this one repeats with other models (#58). */
+  regenerated_from?: string;
   adapters?: Record<string, string>;
   choices?: Record<string, string | number>;
 }
@@ -296,7 +328,41 @@ export interface TraceStage {
 }
 
 /** A run attempt, stage by stage (GET .../entities/{id}/runs/{run_id}/trace). */
+/** The recipe behind a run (GET .../runs/{run}/recipe): read from its job or attempt, never guessed. */
+export interface Recipe {
+  run_id: string;
+  source: 'job' | 'attempt' | 'none';
+  pipeline: string | null;
+  prompt: string | null;
+  choices: Record<string, string | number>;
+  /** The models it used: shown, never reused. */
+  adapters: Record<string, string>;
+  /** Set when this run was processed from another and the recipe is that run's. */
+  from_run: string | null;
+  note: string | null;
+}
+
+export interface ChosenRecipe {
+  recipe: Recipe;
+  /** The record's other runs that have a recipe, to take one from when the chosen file has none. */
+  others: Recipe[];
+}
+
+/** A run with no attempts, in a few lines (GET .../runs/{run}/origin). */
+export interface Origin {
+  run_id: string;
+  kind: 'processed' | 'imported' | 'run';
+  words: string;
+  files: { name: string; media_type: string | null }[];
+  chosen: { slot: string; note: string | null; chosen_at: string }[];
+  made_from: string | null;
+  candidates: string[];
+  note: string | null;
+}
+
 export interface Trace {
+  regenerated_from?: string | null;
+  regenerated_as?: string[];
   run_id: string;
   attempt_id: string;
   attempts: { attempt_id: string; status: string | null; started: string | null }[];

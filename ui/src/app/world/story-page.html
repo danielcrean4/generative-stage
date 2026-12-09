@@ -51,7 +51,12 @@
                      [attr.aria-label]="nodeName(p.node)" [attr.data-node]="p.id" data-testid="story-node"
                      (click)="select(p.id)" (keydown.enter)="select(p.id)" (keydown.space)="select(p.id); $event.preventDefault()">
                     <rect [attr.width]="nodeWidth" [attr.height]="nodeHeight" rx="8" />
-                    <text x="10" y="22" class="name">{{ short(nodeName(p.node), labelLimit) }}</text>
+                    @if (pictureOf(p.node); as pic) {
+                      @if (pic.type === 'image') {
+                        <image [attr.href]="pic.url" [attr.x]="nodeWidth - nodeHeight + 6" y="6" [attr.width]="nodeHeight - 12" [attr.height]="nodeHeight - 12" preserveAspectRatio="xMidYMid slice" data-testid="story-node-picture" />
+                      }
+                    }
+                    <text x="10" y="22" class="name">{{ short(nodeName(p.node), pictureOf(p.node)?.type === 'image' ? labelLimit - 7 : labelLimit) }}</text>
                     <text x="10" y="42" class="sub">
                       {{ p.node.pointer ? short(p.node.text, textLimit) : kindLabel(p.node.kind) }}{{ p.node.conditions.length ? ' · ?' + p.node.conditions.length : '' }}
                     </text>
@@ -65,6 +70,7 @@
             @for (r of rows(); track r.node.id) {
               <li [class.selected]="selected() === r.node.id">
                 <button type="button" class="row" [attr.data-node]="r.node.id" (click)="select(r.node.id)">
+                  @if (pictureOf(r.node); as pic) { <app-thumb class="row-face" [src]="pic.url" [type]="pic.type" [name]="nodeName(r.node)" /> }
                   <strong>{{ nodeName(r.node) }}</strong>
                   <span class="hint">{{ r.node.pointer || kindLabel(r.node.kind) }}</span>
                   @if (problemCount(r.node) > 0) { <span class="problem-tag">{{ w.problems(problemCount(r.node)) }}</span> }

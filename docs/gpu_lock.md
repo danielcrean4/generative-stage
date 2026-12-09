@@ -18,6 +18,8 @@ All of them call `pipeline/gpu_lock.py`. Nothing else in this repo spells the lo
 
 The path comes from one function, `gpu_lock.default_lock_path()`. It reads the key `gpu_lock` in the machine settings ([machine settings](machine_settings.md)). There is no fallback: with no file or no key the tool stops with an error that names the key and the file. Every program on the computer must resolve the same path, so set the same value wherever a second program (a server, a game's capture tool) keeps its own settings. Run `python3 pipeline/gpu_lock.py status` to see the path and who holds it.
 
+Programs that need the memory but take no lock (a game engine's test runs, say) can hold GPU jobs back through the busy folder, the folder `busy` beside the lock file (or the machine setting `gpu_busy_dir`): while a file there is named by the pid of a live process, `gpu_session.gpu_lock()` and `gpu_lock.py run` (without `--path`) wait, as they wait for the lock. Such a program writes the file when it starts and removes it when it ends; a file whose pid has no process, or whose name is not a pid, is ignored.
+
 The lock is a small JSON file holding the owner's pid, the time that process started, what it is running, and since when.
 
 ## The takeover rule

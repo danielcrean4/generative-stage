@@ -65,6 +65,6 @@ describe('LeftNav', () => {
   it('has no list of earlier records and no roadmap modules', () => {
     const text = fixture.nativeElement.textContent as string;
     expect(text).not.toContain('Earlier records');
-    expect(text).toContain('Runs');
+    expect(text).toContain('Inbox');
   });
 });

@@ -1,8 +1,15 @@
 import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, catchError, map, throwError } from 'rxjs';
+import { GameStatus, Reimport } from '../game/game-models';
+import { InboxResponse, WaitingRecord } from '../inbox/inbox-model';
 import {
   AttachedRun,
+  Approval,
+  ChosenRecipe,
+  Origin,
+  Recipe,
+  Picture,
   Choice,
   Entity,
   EntityLink,
@@ -30,6 +37,8 @@ import {
   WorldApiError,
   WorldProject,
 } from './world-models';
+
+import { Conversation, DialogueSourceListing, GameDiff, GameWrite } from '../dialogue/dialogue-models';
 
 const BASE = '/api/v1';
 
@@ -126,6 +135,60 @@ export class WorldApi {
     return this.call(this.http.get<StoryGraph>(this.p(slug, '/story'), { params }));
   }
 
+  // Dialogue (docs/dialogue.md), read-only
+  /** The project's dialogue sources, each with its conversations. */
+  dialogueSources(slug: string): Observable<DialogueSourceListing[]> {
+    return this.call(this.http.get<{ sources: DialogueSourceListing[] }>(this.p(slug, '/dialogue')).pipe(map((r) => r.sources)));
+  }
+
+  conversation(slug: string, source: string, id: string): Observable<Conversation> {
+    return this.call(this.http.get<Conversation>(this.p(slug, `/dialogue/${encodeURIComponent(source)}/conversations/${encodeURIComponent(id)}`)));
+  }
+
+  /** The record of a conversation (a copy to edit): made from the game's file, or the one that exists. */
+  importConversation(slug: string, source: string, id: string): Observable<Entity> {
+    return this.call(this.http.post<Entity>(this.p(slug, `/dialogue/${encodeURIComponent(source)}/conversations/${encodeURIComponent(id)}/record`), {}));
+  }
+
+  // The Inbox (docs/inbox.md)
+  inbox(limit = 100): Observable<InboxResponse> {
+    return this.call(this.http.get<InboxResponse>(`${BASE}/inbox`, { params: { limit } }));
+  }
+
+  /** The records with no choice in force, those with candidates first. */
+  waiting(slug: string): Observable<WaitingRecord[]> {
+    return this.call(this.http.get<{ entities: WaitingRecord[] }>(this.p(slug, '/waiting')).pipe(map((r) => r.entities)));
+  }
+
+  // The game folder (docs/game.md)
+  game(slug: string): Observable<GameStatus> {
+    return this.call(this.http.get<GameStatus>(this.p(slug, '/game')));
+  }
+
+  /** Replace the project's dialogue sources; checked as the project file is. */
+  saveGameSources(slug: string, sources: Record<string, unknown>[]): Observable<GameStatus> {
+    return this.call(this.http.put<GameStatus>(this.p(slug, '/game'), { dialogue_sources: sources }));
+  }
+
+  /** Without `records`, what a re-import would change; with them, apply those copies as new revisions. */
+  reimport(slug: string, source: string, records?: string[]): Observable<Reimport> {
+    return this.call(this.http.post<Reimport>(this.p(slug, '/game/reimport'), records ? { source, records } : { source }));
+  }
+
+  dialogueRecord(slug: string, entityId: string): Observable<Conversation> {
+    return this.call(this.http.get<Conversation>(this.p(slug, `/dialogue/records/${encodeURIComponent(entityId)}`)));
+  }
+
+  /** What writing the record to the game would change; nothing is written. */
+  gameDiff(slug: string, entityId: string): Observable<GameDiff> {
+    return this.call(this.http.get<GameDiff>(this.p(slug, `/dialogue/records/${encodeURIComponent(entityId)}/game-diff`)));
+  }
+
+  /** Write the record to the game's file; `revision` and `sha256` are what the diff carried. */
+  writeToGame(slug: string, entityId: string, revision: number, sha256: string): Observable<GameWrite> {
+    return this.call(this.http.post<GameWrite>(this.p(slug, `/dialogue/records/${encodeURIComponent(entityId)}/write-to-game`), { revision, sha256 }));
+  }
+
   // Entities
   entities(slug: string, query: EntityQuery = {}): Observable<Entity[]> {
     let params = new HttpParams();
@@ -174,6 +237,37 @@ export class WorldApi {
     return this.call(this.http.get<{ chosen: Record<string, Choice> }>(this.e(slug, id, '/chosen')).pipe(map((r) => r.chosen)));
   }
 
+  /** The recipe behind the file chosen for a slot, and other recipes of the record to take instead. */
+  chosenRecipe(slug: string, id: string, slot: string): Observable<ChosenRecipe> {
+    return this.call(this.http.get<ChosenRecipe>(this.e(slug, id, `/chosen/${encodeURIComponent(slot)}/recipe`)));
+  }
+
+  /** The recipe of one run of the record. */
+  runRecipe(slug: string, id: string, runId: string): Observable<Recipe> {
+    return this.call(this.http.get<{ recipe: Recipe }>(this.e(slug, id, `/runs/${encodeURIComponent(runId)}/recipe`)).pipe(map((r) => r.recipe)));
+  }
+
+  /** What a run with no attempts is, and what it was made from. */
+  runOrigin(slug: string, id: string, runId: string): Observable<Origin> {
+    return this.call(this.http.get<Origin>(this.e(slug, id, `/runs/${encodeURIComponent(runId)}/origin`)));
+  }
+
+  /** The picture of each record that has one, by entity id, for the lists that name records. */
+  pictures(slug: string, kind?: string): Observable<Record<string, Picture>> {
+    const params: Record<string, string> = kind ? { kind } : {};
+    return this.call(this.http.get<{ pictures: Record<string, Picture> }>(this.p(slug, '/pictures'), { params }).pipe(map((r) => r.pictures)));
+  }
+
+  /** Whether the file chosen for a slot is approved, and installed in the game. */
+  chosenApproval(slug: string, id: string, slot: string): Observable<Approval> {
+    return this.call(this.http.get<Approval>(this.e(slug, id, `/chosen/${encodeURIComponent(slot)}/approval`)));
+  }
+
+  /** A person's Approve or Reject of an Inbox feed row; `by` is the configured person, never sent. */
+  decide(line: string, decision: 'approve' | 'reject', note: string): Observable<Approval> {
+    return this.call(this.http.post<Approval>(`${BASE}/inbox/${encodeURIComponent(line)}/approval`, { decision, note }));
+  }
+
   /** Every choice ever made, newest first. */
   choices(slug: string, id: string): Observable<Choice[]> {
     return this.call(this.http.get<{ choices: Choice[] }>(this.e(slug, id, '/choices')).pipe(map((r) => r.choices)));
@@ -185,6 +279,11 @@ export class WorldApi {
   }
 
   /** Start a run for an entity. Resolves the new job with its first (queued) run. */
+  /** Cancel a run that is waiting for tonight. */
+  cancelJob(slug: string, jobId: string): Observable<{ cancelled: number }> {
+    return this.call(this.http.post<{ cancelled: number }>(`${BASE}/projects/${encodeURIComponent(slug)}/jobs/${encodeURIComponent(jobId)}/cancel`, {}));
+  }
+
   startJob(slug: string, id: string, request: JobRequest): Observable<JobView> {
     return this.call(this.http.post<JobView>(this.e(slug, id, '/jobs'), request));
   }
@@ -231,8 +330,9 @@ export class WorldApi {
     return this.call(this.http.get<Statistics>(this.p(slug, '/statistics')));
   }
 
-  choose(slug: string, id: string, runId: string, candidate: string, slot: string, note?: string): Observable<Choice> {
-    return this.call(this.http.post<Choice>(this.e(slug, id, '/chosen'), withNote({ run_id: runId, candidate, slot }, note)));
+  /** Choosing also writes the approval mark; the reply says where the asset stands. */
+  choose(slug: string, id: string, runId: string, candidate: string, slot: string, note?: string): Observable<Choice & { approval: Approval }> {
+    return this.call(this.http.post<Choice & { approval: Approval }>(this.e(slug, id, '/chosen'), withNote({ run_id: runId, candidate, slot }, note)));
   }
 
   /** Where the file of the current choice in a slot is served (for an img src or a link). */

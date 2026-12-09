@@ -44,7 +44,14 @@ def test_full_export_holds_entities_links_assets_and_provenance(
     validate_manifest(manifest)
     assert manifest["format_version"] == 1
     assert manifest["project"] == {"slug": "sample-project", "name": "Sample Project"}
-    assert [k["id"] for k in manifest["kinds"]] == ["character", "prop", "script", "setting"]
+    assert [k["id"] for k in manifest["kinds"]] == [
+        "character",
+        "conversation",
+        "prop",
+        "scene",
+        "script",
+        "setting",
+    ]
     assert all("family" not in k and "form" not in k for k in manifest["kinds"])
     assert all("schema" in k and "schema_file" not in k for k in manifest["kinds"])
     assert {e["id"] for e in manifest["entities"]} == {

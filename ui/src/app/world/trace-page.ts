@@ -5,12 +5,13 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { combineLatest, firstValueFrom, map } from 'rxjs';
 import { firstToLookAt, folderOf, formatSeconds, isChosen, shownFiles, showValue, slotsFor, stageOutcome, stageTitle } from './trace-model';
 import { baseName, shortId, slotLabel } from './profile-model';
+import { Thumb } from '../pictures/thumb';
 import { ModelViewer } from '../viewer/model-viewer';
 import { PromptView } from './prompt-view';
 import { toWorldError, WorldApi } from './world-api';
 import { formatTime } from './world-format';
 import { WorldGate } from './world-gate';
-import { Trace, TraceFile, TraceStage } from './world-models';
+import { Origin, Trace, TraceFile, TraceStage } from './world-models';
 import { WorldProjectService } from './world-project.service';
 
 /** Every word on this screen. */
@@ -19,6 +20,15 @@ const WORDS = {
   title: (run: string) => `Run ${run}`,
   loading: 'Loading…',
   loadFailed: 'Could not open this run:',
+  originTitle: (run: string) => `Run ${run}`,
+  originKind: { processed: 'A processed file', imported: 'An imported file', run: 'A run without attempts' } as Record<string, string>,
+  files: 'What it holds',
+  chosenAs: (slot: string) => `Chosen as ${slot}`,
+  madeFrom: 'Made from',
+  openSource: (run: string) => `Open run ${run}`,
+  candidatesTitle: 'Generated runs of this record',
+  regeneratedFrom: 'Regenerated from',
+  regeneratedAs: 'Regenerated as',
   attempt: 'Attempt',
   status: 'Status',
   started: 'Started',
@@ -80,7 +90,7 @@ const WORDS = {
  */
 @Component({
   selector: 'app-trace-page',
-  imports: [RouterLink, WorldGate, MatButtonModule, ModelViewer, PromptView],
+  imports: [RouterLink, WorldGate, MatButtonModule, ModelViewer, PromptView, Thumb],
   templateUrl: './trace-page.html',
   styleUrl: './trace-page.scss',
 })
@@ -91,7 +101,7 @@ export class TracePage {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
 
-  private readonly params = toSignal(
+  readonly params = toSignal(
     combineLatest([this.route.paramMap, this.route.queryParamMap]).pipe(
       map(([p, q]) => ({ kind: p.get('kind'), id: p.get('id'), runId: p.get('runId'), attempt: q.get('attempt'), stage: q.get('stage') })),
     ),
@@ -101,6 +111,8 @@ export class TracePage {
   readonly trace = signal<Trace | null>(null);
   readonly loadError = signal<string | null>(null);
   readonly loading = signal(false);
+  /** A run with no attempts has no trace: this says what it is and what it was made from instead. */
+  readonly origin = signal<Origin | null>(null);
   /** The file picked for comparing, with the slot to choose it for. */
   readonly picked = signal<{ file: TraceFile; slot: string } | null>(null);
   readonly choosing = signal(false);
@@ -131,11 +143,19 @@ export class TracePage {
   private async load(slug: string, id: string, runId: string, attempt: string | null): Promise<void> {
     this.loading.set(true);
     this.loadError.set(null);
+    this.origin.set(null);
     try {
       this.trace.set(await firstValueFrom(this.api.trace(slug, id, runId, attempt ?? undefined)));
     } catch (err) {
       this.trace.set(null);
-      this.loadError.set(toWorldError(err).message);
+      const error = toWorldError(err);
+      if (error.code === 'attempt_not_found') {
+        try {
+          this.origin.set(await firstValueFrom(this.api.runOrigin(slug, id, runId)));
+        } catch (again) {
+          this.loadError.set(toWorldError(again).message);
+        }
+      } else this.loadError.set(error.message);
     }
     this.loading.set(false);
   }
@@ -169,13 +189,18 @@ export class TracePage {
   });
 
   readonly base = baseName;
-  readonly shortRun = shortId;
+  /** A job's id is long and shortened; a run named by a person or a step (processed-pile-spear) is shown whole. */
+  readonly shortRun = (id: string): string => (/^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(id) ? shortId(id) : id);
   readonly slotLabel = slotLabel;
   readonly outcome = stageOutcome;
   readonly title = stageTitle;
   readonly files = shownFiles;
   readonly slotsFor = slotsFor;
   readonly show = showValue;
+
+  fileNames(o: Origin): string {
+    return o.files.map((f) => f.name).join(', ');
+  }
 
   seconds(s: number | null): string | null {
     return formatSeconds(s);

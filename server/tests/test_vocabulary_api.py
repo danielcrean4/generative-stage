@@ -73,7 +73,7 @@ def test_a_broken_file_can_be_replaced(api: Api, project: str) -> None:  # noqa:
     api.fails("GET", f"{project}/kinds", None, 422, "bad_schema")
     raw = json.loads((FIXTURE / "vocabulary.json").read_text())
     api.ok("PUT", f"{project}/vocabulary", raw)
-    assert len(api.ok("GET", f"{project}/kinds")["kinds"]) == 3
+    assert len(api.ok("GET", f"{project}/kinds")["kinds"]) == 5
 
 
 def test_marked_values_are_checked_on_write(api: Api, project: str) -> None:  # noqa: F811

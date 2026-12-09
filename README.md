@@ -99,10 +99,15 @@ that run the image and mesh tools, and the browser specs' throwaway server, use 
 - [Architecture](docs/architecture.md): the parts and how a run flows through them.
 - [Platforms, ports and the image](docs/platform.md), [machine settings](docs/machine_settings.md) and [configuration](server/docs/configuration.md).
 - [Integrating a model](docs/adapters.md): the adapter contract for each kind, a worked example, and the trust rule.
-- [World model API](docs/api.md), [MCP server](docs/mcp.md), [export bundle](docs/export_bundle.md).
+- [World model API](docs/api.md), [MCP server](docs/mcp.md), [export bundle](docs/export_bundle.md), [the server log](docs/logging.md).
 - [Pipeline files](docs/pipeline_files.md), [normalisers](docs/normalisers.md), [shape gate](docs/gate_v2.md), [motion](docs/motion.md), [GPU lock](docs/gpu_lock.md).
-- [Condition vocabulary](docs/vocabulary.md) and [story graph](docs/story_graph.md).
+- [Condition vocabulary](docs/vocabulary.md), [story graph](docs/story_graph.md), [dialogue](docs/dialogue.md), the [game folder](docs/game.md), the [Inbox](docs/inbox.md), the [approval mark](docs/approval.md) and the [Stage](docs/stage.md).
 - [Third-party software](THIRD_PARTY.md) and the [Blender scripts' licence note](blender/LICENSE-NOTE.md).
+
+## Contributing
+
+Before pushing, `tools/public_check.sh` scans the tree for text that must not be public (the denylist is
+`tools/public_denylist.txt`). Enable it as a pre-push hook with `git config core.hooksPath tools/hooks`.
 
 ## How this was built
 

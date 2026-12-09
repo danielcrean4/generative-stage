@@ -28,16 +28,19 @@ def edit(file: Path, change: Any) -> None:
 
 def test_default_kinds_and_link_types(folder: Path) -> None:
     catalogue = load_catalogue(folder)
-    assert list(catalogue.kinds) == ["setting", "character", "prop", "script"]
+    assert list(catalogue.kinds) == ["setting", "character", "prop", "script", "conversation", "scene"]
     for kind in catalogue.kinds.values():
-        assert (kind.title_field, kind.brief_field, kind.tags_field) == ("name", "brief", "tags")
-        assert kind.schema["required"] == ["name"]
+        assert kind.title_field == "name" and kind.tags_field == "tags"
+        assert "name" in kind.schema["required"]
+        assert kind.brief_field == (None if kind.id == "conversation" else "brief")
     families = {k.id: (k.family, k.form) for k in catalogue.kinds.values()}
     assert families == {
         "setting": ("setting", None),
         "character": ("character", None),
         "prop": ("prop", None),
         "script": ("script", "linear"),
+        "conversation": ("script", "branching"),
+        "scene": ("stage", None),
     }
     script = catalogue.kinds["script"]
     assert [m.role for m in script.story] == ["node"]

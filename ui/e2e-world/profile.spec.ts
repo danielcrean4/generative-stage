@@ -19,6 +19,7 @@ const WRITE = { 'X-Studio-Request': '1' };
 const RUNS_ROOT = join(tmpdir(), `world-e2e-api-${process.env['WORLD_E2E_API_PORT'] ?? '4311'}`, 'data', 'asset-runs');
 const SERVER = resolve(__dirname, '..', '..', 'server');
 const SEED = resolve(__dirname, 'seed_run.py');
+const MODEL = resolve(__dirname, '..', '..', 'blender', 'examples', 'rigged', 'biped.glb');
 
 async function shot(page: Page, name: string, height = 1300): Promise<void> {
   if (!shots) return;
@@ -77,7 +78,7 @@ test('the profile page: chosen version, candidates, in-place edits, history', as
     const mechanic = await api<{ id: string }>(request, 'post', '/entities', { kind: 'character', data: { name: 'Mechanic', brief: 'Keeps the lifts and pumps running.', role: 'repairs' } });
     await api(request, 'post', '/links', { type: 'belongs_to', source: bench.id, target: mechanic.id });
     const seeded = JSON.parse(
-      execFileSync('uv', ['run', 'python', SEED, folder, bench.id, '1', RUNS_ROOT], { cwd: SERVER, encoding: 'utf8' }),
+      execFileSync('uv', ['run', 'python', SEED, folder, bench.id, '1', RUNS_ROOT, MODEL], { cwd: SERVER, encoding: 'utf8' }),
     ) as { job_id: string; candidates: string[] };
     const [concept, tidy, , mesh] = seeded.candidates;
     const run = seeded.job_id;
@@ -117,6 +118,11 @@ test('the profile page: chosen version, candidates, in-place edits, history', as
       await page.locator('[data-slot="mesh"]').click();
       await expect(page.getByTestId('nothing-chosen')).toBeVisible();
       await expect(strip.locator('[data-candidate]')).toHaveCount(1);
+      // The 3D candidate's tile is a still drawn from the file, not a grey box.
+      const still = strip.locator('[data-testid="model-still"] img');
+      await expect(still).toBeVisible({ timeout: 30_000 });
+      expect(await still.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
+      await shot(page, 'profile-02a-3d-tile');
       await strip.locator('[data-candidate]').click();
       await expect(page.getByTestId('hero-file')).toHaveAttribute('href', new RegExp(`/runs/${run}/files/attempts/a1/mesh/mesh.glb$`));
       await expect(page.getByTestId('preview-banner')).toContainText('mesh.glb');
@@ -320,6 +326,22 @@ test('the profile page: chosen version, candidates, in-place edits, history', as
       await expect(page.locator('[data-page="profile"] h1')).toHaveText('Mechanic');
       await expect.poll(() => imageLoaded(page, '[data-testid="hero-image"]')).toBe(true);
       await expect(page.getByTestId('stale-line')).toHaveCount(0);
+    });
+
+    await test.step('lists: each record shows its picture, or its initials, as a grid or a list', async () => {
+      await api(request, 'post', '/entities', { kind: 'prop', data: { name: 'Spare stool' } });
+      await page.goto('/world/prop');
+      const card = page.locator(`[data-entity="${bench.id}"]`);
+      await expect(card.locator('app-thumb img')).toBeVisible();
+      await expect.poll(() => card.locator('app-thumb img').evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
+      await expect(page.locator('[data-entity]', { hasText: 'Spare stool' }).locator('.initials')).toHaveText('SS');
+      await expect(page.locator('ul.cards')).toHaveAttribute('data-view', 'grid');
+      await shot(page, 'list-01-grid');
+      await page.locator('[data-view="list"]').click();
+      await expect(page.locator('ul.cards')).toHaveAttribute('data-view', 'list');
+      await expect(card.locator('app-thumb img')).toBeVisible();
+      await shot(page, 'list-02-list');
+      await page.locator('[data-view="grid"]').click();
     });
 
     await test.step('phone width: no sideways scrolling', async () => {

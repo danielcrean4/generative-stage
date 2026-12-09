@@ -1,0 +1,118 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Dialogue",
+  "description": "A conversation imported from a game's data and edited here: who speaks each line, what the player can reply and where each reply leads.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["name", "source", "conversation", "speakers", "blocks"],
+  "properties": {
+    "name": {"type": "string", "title": "Name", "minLength": 1, "maxLength": 160},
+    "source": {
+      "type": "string",
+      "title": "Source",
+      "description": "The id of the project's dialogue source the conversation came from.",
+      "minLength": 1,
+      "maxLength": 80
+    },
+    "conversation": {
+      "type": "string",
+      "title": "Conversation",
+      "description": "The conversation's id in that source.",
+      "minLength": 1,
+      "maxLength": 160
+    },
+    "tags": {
+      "type": "array",
+      "title": "Tags",
+      "items": {"type": "string", "minLength": 1, "maxLength": 60},
+      "uniqueItems": true,
+      "maxItems": 50
+    },
+    "speakers": {
+      "type": "array",
+      "title": "Speakers",
+      "maxItems": 50,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "name", "role"],
+        "properties": {
+          "id": {"type": "string", "minLength": 1, "maxLength": 160},
+          "name": {"type": "string", "minLength": 1, "maxLength": 160},
+          "role": {"enum": ["npc", "player", "narrator"]}
+        }
+      }
+    },
+    "blocks": {
+      "type": "array",
+      "title": "Blocks",
+      "description": "The greeting, the topics and the parts a reply leads to, in order.",
+      "maxItems": 500,
+      "items": {"$ref": "#/$defs/block"}
+    }
+  },
+  "$defs": {
+    "condition": {"type": ["object", "null"]},
+    "effects": {"type": "array", "maxItems": 50, "items": {"type": "object"}},
+    "lines": {
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["speaker", "kind", "text"],
+        "properties": {
+          "speaker": {"type": "string", "minLength": 1, "maxLength": 160},
+          "kind": {"enum": ["say", "narration"]},
+          "text": {"type": "string", "minLength": 1, "maxLength": 4000}
+        }
+      }
+    },
+    "block": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "label", "kind", "lines", "choices"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1, "maxLength": 200},
+        "label": {"type": "string", "minLength": 1, "maxLength": 160},
+        "kind": {"enum": ["greeting", "topic", "node"]},
+        "quoted": {"type": "boolean"},
+        "requires": {"$ref": "#/$defs/condition"},
+        "effects": {"$ref": "#/$defs/effects"},
+        "lines": {"$ref": "#/$defs/lines"},
+        "variants": {
+          "type": "array",
+          "maxItems": 50,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["lines"],
+            "properties": {
+              "quoted": {"type": "boolean"},
+              "requires": {"$ref": "#/$defs/condition"},
+              "lines": {"$ref": "#/$defs/lines"}
+            }
+          }
+        },
+        "choices": {
+          "type": "array",
+          "maxItems": 50,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["text", "speaker", "next"],
+            "properties": {
+              "id": {"type": ["string", "null"], "maxLength": 160},
+              "text": {"type": "string", "minLength": 1, "maxLength": 1000},
+              "speaker": {"type": "string", "minLength": 1, "maxLength": 160},
+              "requires": {"$ref": "#/$defs/condition"},
+              "effects": {"$ref": "#/$defs/effects"},
+              "once": {"type": "boolean"},
+              "next": {"type": ["string", "null"], "maxLength": 200}
+            }
+          }
+        }
+      }
+    }
+  }
+}

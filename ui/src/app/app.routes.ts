@@ -1,7 +1,6 @@
 import { Routes } from '@angular/router';
 import { AttemptView } from './components/attempt-view/attempt-view';
 import { RunDetail } from './components/run-detail/run-detail';
-import { RunsList } from './components/runs-list/runs-list';
 import { SWITCHING_ROUTE } from './world/world-project.service';
 import { unsavedChangesGuard } from './world/unsaved-changes.guard';
 
@@ -21,10 +20,18 @@ export const routes: Routes = [
     canDeactivate: [unsavedChangesGuard],
   },
   { path: 'world/:kind/:id', loadComponent: () => import('./world/profile-page').then((m) => m.ProfilePage) },
+  { path: 'world/:kind/:id/compare', loadComponent: () => import('./world/compare-page').then((m) => m.ComparePage) },
   { path: 'world/:kind/:id/runs/:runId', loadComponent: () => import('./world/trace-page').then((m) => m.TracePage) },
   { path: 'sources', loadComponent: () => import('./world/sources-page').then((m) => m.SourcesPage) },
   { path: 'sources/:type/:id', loadComponent: () => import('./world/source-page').then((m) => m.SourcePage) },
   { path: 'vocabulary', loadComponent: () => import('./world/vocabulary-page').then((m) => m.VocabularyPage) },
+  { path: 'game', loadComponent: () => import('./game/game-page').then((m) => m.GamePage) },
+  { path: 'dialogue', loadComponent: () => import('./dialogue/dialogue-page').then((m) => m.DialoguePage) },
+  {
+    path: 'stage',
+    loadComponent: () => import('./stage/stage-page').then((m) => m.StagePage),
+    canDeactivate: [unsavedChangesGuard],
+  },
   { path: 'story', loadComponent: () => import('./world/story-page').then((m) => m.StoryPage) },
   { path: 'statistics', loadComponent: () => import('./world/statistics-page').then((m) => m.StatisticsPage) },
   {
@@ -34,7 +41,8 @@ export const routes: Routes = [
   },
   // Blank page a project switch passes through (see ProjectService.switchTo).
   { path: SWITCHING_ROUTE, children: [] },
-  { path: 'runs', component: RunsList },
+  { path: 'inbox', loadComponent: () => import('./inbox/inbox-page').then((m) => m.InboxPage) },
+  { path: 'runs', redirectTo: 'inbox', pathMatch: 'full' },
   { path: 'runs/:runId', component: RunDetail },
   { path: 'runs/:runId/attempts/:attemptId', component: AttemptView },
   // The docs routes load on demand: they carry the markdown renderer, which no other page needs.

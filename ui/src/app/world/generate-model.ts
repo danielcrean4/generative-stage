@@ -1,4 +1,4 @@
-import { Adapter, JobRequest, Pipeline, PipelineChoice, RunStatus } from './world-models';
+import { Adapter, JobRequest, Pipeline, PipelineChoice, Recipe, RunStatus } from './world-models';
 
 /**
  * The rules behind the Generate panel, with no drawing in them: which adapter kinds a pipeline needs, which adapters
@@ -99,6 +99,40 @@ export function problems(pipeline: Pipeline | null, adapters: Adapter[], form: G
   return found;
 }
 
+/**
+ * A form that repeats a run's recipe: its pipeline (when this server serves it for the kind), prompt and every choice
+ * (style, motif, seed, ...) the pipeline still declares with a value inside the declaration. Models are left open.
+ * `kept` and `dropped` name the choices carried over and the ones that no longer fit, for the sentence above the form.
+ */
+export function formFromRecipe(
+  pipelines: Pipeline[],
+  recipe: Recipe,
+  fallbackPrompt: string,
+  chosenSlots: string[],
+): { form: GenerateForm; kept: string[]; dropped: string[] } | null {
+  const pipeline = pipelines.find((p) => p.id === recipe.pipeline) ?? pipelines[0];
+  if (!pipeline) return null;
+  const form = formFor(pipeline, recipe.prompt?.trim() ? recipe.prompt : fallbackPrompt);
+  const kept: string[] = [];
+  const dropped: string[] = [];
+  if (recipe.pipeline && pipeline.id !== recipe.pipeline) dropped.push(`pipeline ${recipe.pipeline}`);
+  for (const [name, value] of Object.entries(recipe.choices)) {
+    const spec = pipeline.choices[name];
+    const fits = !spec
+      ? false
+      : name === START_IMAGE
+        ? (spec.slots ?? []).includes(String(value)) && chosenSlots.includes(String(value))
+        : spec.options
+          ? spec.options.includes(String(value))
+          : typeof value === 'number' && Number.isInteger(value) && value >= (spec.min ?? 0) && value <= (spec.max ?? 0);
+    if (fits) {
+      form.choices[name] = value;
+      kept.push(name);
+    } else dropped.push(name);
+  }
+  return { form, kept, dropped };
+}
+
 /** The request for a form: adapters only for kinds the pipeline runs, every choice the pipeline declares. */
 export function requestOf(pipeline: Pipeline, form: GenerateForm): JobRequest {
   const kinds = adapterKinds(pipeline);
@@ -117,10 +151,12 @@ export function promptFor(title: string, brief: unknown): string {
 }
 
 export function isActive(status: RunStatus | undefined): boolean {
-  return status === 'queued' || status === 'running';
+  return status === 'waiting' || status === 'queued' || status === 'running';
 }
 
 const STATUS_WORDS: Record<RunStatus, string> = {
+  waiting: 'Waiting for tonight',
+  cancelled: 'Cancelled',
   queued: 'Waiting to start',
   running: 'Running',
   succeeded: 'Done',

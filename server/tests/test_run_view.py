@@ -266,3 +266,22 @@ def test_a_candidate_verdict_is_the_worst_gate_of_its_stage(tmp_path: Path) -> N
     ):
         assert run_view.candidate_verdict(root, "run-1", other) is None
     assert run_view.candidate_verdict(root, "../run-1", "attempts/a1/mesh/mesh.glb") is None
+
+
+def test_a_candidate_reason_is_the_first_reason_of_its_worst_gate(tmp_path: Path) -> None:
+    root = tmp_path / "runs"
+    stage = root / "run-1" / "attempts" / "a1" / "mesh"
+    stage.mkdir(parents=True)
+    ref = "attempts/a1/mesh/mesh.glb"
+    (stage / "mesh-validation.json").write_text(
+        json.dumps({"verdict": "review", "reasons": ["a bit thin"]})
+    )
+    (stage / "matte.json").write_text(
+        json.dumps({"passed": False, "reasons": ["3 pieces, limit 1", "other"]})
+    )
+    assert run_view.candidate_reason(root, "run-1", ref) == "3 pieces, limit 1"
+    (stage / "matte.json").write_text(json.dumps({"passed": True}))
+    assert run_view.candidate_reason(root, "run-1", ref) == "a bit thin"
+    (stage / "mesh-validation.json").write_text(json.dumps({"verdict": "pass", "reasons": ["x"]}))
+    assert run_view.candidate_reason(root, "run-1", ref) is None
+    assert run_view.candidate_reason(root, "run-1", "mesh.glb") is None

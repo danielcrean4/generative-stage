@@ -1,0 +1,69 @@
+{
+  "greeting": {
+    "text": "Mara looks up from the ledger. \"Closing soon. What do you need?\" She waits."
+  },
+  "topics": {
+    "ledger": {
+      "text": "\"Every sale is written down twice.\"",
+      "choices": [
+        {
+          "text": "Can I see it?",
+          "requires": {
+            "fact": "shop(mara).trust",
+            "gte": 2
+          },
+          "next": "show_ledger"
+        },
+        {
+          "text": "Never mind.",
+          "next": null
+        }
+      ]
+    },
+    "weather": {
+      "text": "\"Rain by night.\"",
+      "variants": [
+        {
+          "requires": {
+            "fact": "shop(mara).raining",
+            "eq": true
+          },
+          "text": "\"It is raining already.\""
+        }
+      ]
+    },
+    "errand": {
+      "text": "\"Take this to the dock.\"",
+      "choices": [
+        {
+          "id": "take_parcel",
+          "once": true,
+          "text": "I will.",
+          "effects": [
+            {
+              "do": "start_errand",
+              "errand": "parcel"
+            }
+          ],
+          "next": "parcel_given"
+        },
+        {
+          "text": "Later.",
+          "next": "nowhere"
+        }
+      ]
+    }
+  },
+  "nodes": {
+    "show_ledger": {
+      "text": "She turns the book round. \"Page nine.\"",
+      "quest": {
+        "id": "parcel",
+        "stage": 20
+      }
+    },
+    "parcel_given": {
+      "text": "Mara hands you a parcel."
+    }
+  }
+}

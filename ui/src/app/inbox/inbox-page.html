@@ -1,0 +1,84 @@
+<section class="world-page inbox-page" data-page="inbox">
+  <header class="page-head"><h2>{{ w.title }}</h2></header>
+  <p class="intro">{{ w.intro }}</p>
+  @if (error(); as e) { <p class="error" role="alert" data-testid="inbox-error">{{ e }}</p> }
+
+  <div class="tabs" role="tablist">
+    <button type="button" role="tab" data-testid="inbox-tab-finished" [attr.aria-selected]="tab() === 'finished'" (click)="tab.set('finished')">
+      {{ w.finished }}@if (newCount()) { <span class="badge" data-testid="inbox-new-count">{{ newCount() }} {{ w.isNew }}</span> }
+    </button>
+    <button type="button" role="tab" data-testid="inbox-tab-waiting" [attr.aria-selected]="tab() === 'waiting'" (click)="tab.set('waiting')">
+      {{ w.waiting }}@if (waiting(); as list) { <span class="badge plain">{{ list.length }}</span> }
+    </button>
+  </div>
+
+  @if (tab() === 'finished') {
+    @if (loaded(); as inbox) {
+      @if (!inbox.feed.configured) {
+        <p class="muted" data-testid="inbox-no-feed">{{ w.noFeed }}</p>
+      } @else if (!inbox.feed.readable) {
+        <p class="error" data-testid="inbox-feed-unreadable">{{ w.unreadable }}</p>
+      }
+      <label class="filter"><input type="checkbox" data-testid="inbox-attention" [checked]="onlyAttention()" (change)="onlyAttention.set($any($event.target).checked)" /> {{ w.attention }}</label>
+      @if (rows().length === 0) {
+        <p class="empty" data-testid="inbox-empty">{{ w.empty }}</p>
+      } @else {
+        <ul class="rows" data-testid="inbox-rows">
+          @for (item of rows(); track item.id) {
+            <li class="row" [attr.data-item]="item.id" [attr.data-verdict]="item.verdict">
+              <div class="thumb">
+                <app-thumb [src]="item.thumb" [name]="item.title" />
+              </div>
+              <div class="what">
+                <strong>{{ item.title }}</strong>
+                <span class="meta">{{ item.kind }} · {{ item.when ? formatTime(item.when) : 'time unknown' }}@if (took(item.seconds); as t) { · took {{ t }} }</span>
+                @if (item.message) { <span class="problem">{{ item.message }}</span> }
+                @if (item.record) { <span class="meta record">{{ item.record }}</span> }
+                @if (item.source === 'feed') {
+                  <span class="meta approval" data-testid="approval-state" [attr.data-state]="item.approval.state">{{ approvalWords(item.approval) }}</span>
+                  @if (item.approval.state !== 'no_record') {
+                    <span class="decide">
+                      <input type="text" [attr.aria-label]="w.note" [placeholder]="w.note" [value]="notes()[item.id] ?? ''" (input)="setNote(item.id, $any($event.target).value)" />
+                      <button type="button" data-action="approve" [disabled]="deciding() === item.id" (click)="decide(item, 'approve')">{{ w.approve }}</button>
+                      <button type="button" data-action="reject" [disabled]="deciding() === item.id" (click)="decide(item, 'reject')">{{ w.reject }}</button>
+                    </span>
+                  }
+                }
+              </div>
+              <div class="verdict">
+                <span class="mark" [attr.data-verdict]="item.verdict">{{ verdictWords[item.verdict] }}</span>
+                @if (isNew(item)) { <span class="badge">{{ w.isNew }}</span> }
+                @if (item.run) { <a class="act" [routerLink]="['/runs', item.run]">{{ w.open }}</a> }
+                @if (item.run && item.source === 'studio' && slug()) { <button type="button" class="act" data-action="inbox-again" (click)="again(item)">{{ w.again }}</button> }
+              </div>
+            </li>
+          }
+        </ul>
+      }
+    } @else if (!error()) {
+      <p class="muted">{{ w.loading }}</p>
+    }
+  } @else {
+    @if (!slug()) {
+      <p class="muted" data-testid="inbox-no-project">{{ w.noProject }}</p>
+    } @else if (waiting(); as list) {
+      @if (list.length === 0) {
+        <p class="empty" data-testid="inbox-none-waiting">{{ w.nothingWaiting }}</p>
+      } @else {
+        <ul class="rows" data-testid="inbox-waiting">
+          @for (r of list; track r.id) {
+            <li class="row slim" [attr.data-record]="r.id">
+              <div class="what">
+                <a [routerLink]="['/world', r.kind, r.id]"><strong>{{ r.title ?? r.id }}</strong></a>
+                <span class="meta">{{ r.kind }}@if (r.archived) { · archived }</span>
+              </div>
+              <div class="verdict"><span class="meta">{{ w.candidates(r.candidates) }}</span></div>
+            </li>
+          }
+        </ul>
+      }
+    } @else {
+      <p class="muted">{{ w.loading }}</p>
+    }
+  }
+</section>

@@ -2,8 +2,9 @@ import { Component, computed, effect, input, output, signal, untracked } from '@
 import { MatButtonModule } from '@angular/material/button';
 import { RouterLink } from '@angular/router';
 import { GenerateData } from './generate-data';
-import { GenerateForm, START_IMAGE, adapterKinds, adapterOptions, choiceList, formFor, kindLabel, problems, promptFor, requestOf, statusWords } from './generate-model';
+import { GenerateForm, START_IMAGE, adapterKinds, adapterOptions, choiceList, formFor, formFromRecipe, kindLabel, problems, promptFor, requestOf, statusWords } from './generate-model';
 import { shortId, slotLabel } from './profile-model';
+import { ChosenRecipe, Recipe } from './world-models';
 
 /** Every word in the panel. */
 const WORDS = {
@@ -12,8 +13,12 @@ const WORDS = {
   loading: 'Loading…',
   pipeline: 'What to make',
   prompt: 'Describe it',
+  compare: 'Compare side by side',
   none: 'No pipeline makes this kind of record yet.',
-  start: 'Start',
+  start: 'Start now',
+  tonight: 'Tonight',
+  tonightHelp: 'Tonight queues the run in the night spool, so it waits for the night window and for the game to stand back.',
+  cancel: 'Cancel',
   starting: 'Starting…',
   busy: 'A run is going. You can start another when it ends.',
   kind: kindLabel,
@@ -24,6 +29,12 @@ const WORDS = {
   unset: 'Not set',
   noPicture: 'Start from the description',
   noChosen: 'Nothing is chosen yet',
+  again: (run: string) => `Repeating run ${run}: its prompt and choices are filled in. The models are yours to pick.`,
+  carried: (names: string[]) => `Carried over: ${names.join(', ') || 'the prompt'}.`,
+  dropped: (names: string[]) => `No longer available here, so left at the default: ${names.join(', ')}.`,
+  usedModels: (used: string) => `It was made with ${used}.`,
+  noRecipe: 'No recipe was recorded for the chosen file, so the form starts from the record.',
+  takeFrom: 'Take the recipe of run',
   useDefault: (id: string | null) => (id ? `Default (${id})` : 'Default (none set up)'),
 };
 
@@ -48,8 +59,22 @@ export class ProfileGenerate {
   readonly brief = input<unknown>(null);
   /** The slots this record has a chosen picture for: a run can start from one of them. */
   readonly chosenSlots = input<string[]>([]);
+  /** The recipe behind the chosen file, when this panel was opened by Generate again. */
+  readonly recipe = input<ChosenRecipe | null>(null);
   readonly closed = output<void>();
 
+  /** The run whose recipe is being repeated: the chosen file's, or one the person took instead. */
+  readonly taken = signal<string | null>(null);
+  readonly recipes = computed<Recipe[]>(() => {
+    const r = this.recipe();
+    return r ? [r.recipe, ...r.others] : [];
+  });
+  readonly active = computed<Recipe | null>(() => {
+    const all = this.recipes();
+    const wanted = this.taken();
+    return all.find((r) => r.run_id === wanted) ?? all.find((r) => r.source !== 'none') ?? all[0] ?? null;
+  });
+  readonly carried = signal<{ kept: string[]; dropped: string[] } | null>(null);
   readonly form = signal<GenerateForm>({ pipeline: '', prompt: '', adapters: {}, choices: {} });
   readonly startError = signal<string | null>(null);
   readonly statusWords = statusWords;
@@ -71,6 +96,35 @@ export class ProfileGenerate {
         if (first && !this.form().pipeline) this.form.set(formFor(first, promptFor(this.title(), this.brief())));
       });
     });
+    // Repeating a run: its recipe fills the form as soon as the pipelines are known, and again if another is taken.
+    effect(() => {
+      this.active();
+      this.data().pipelines();
+      untracked(() => this.applyRecipe());
+    });
+  }
+
+  /** Fill the form from the recipe of the active run, once the pipelines are known. */
+  private applyRecipe(): void {
+    const recipe = this.active();
+    const pipelines = this.data().pipelines();
+    if (!recipe || recipe.source === 'none' || pipelines.length === 0) {
+      this.carried.set(null);
+      return;
+    }
+    const made = formFromRecipe(pipelines, recipe, promptFor(this.title(), this.brief()), this.chosenSlots());
+    if (!made) return;
+    this.form.set(made.form);
+    this.carried.set({ kept: made.kept, dropped: made.dropped });
+    this.startError.set(null);
+  }
+
+  usedModels(recipe: Recipe): string {
+    return Object.entries(recipe.adapters).map(([kind, id]) => `${kindLabel(kind)}: ${id}`).join(', ');
+  }
+
+  takeRecipe(runId: string): void {
+    this.taken.set(runId);
   }
 
   /** The slots a start-image choice may name: those the pipeline lists and this record has a picture for. */
@@ -115,9 +169,15 @@ export class ProfileGenerate {
     this.form.update((f) => ({ ...f, adapters: { ...f.adapters, [kind]: id } }));
   }
 
-  async start(): Promise<void> {
+  async start(when: 'now' | 'tonight' = 'now'): Promise<void> {
     const pipeline = this.pipeline();
     if (!pipeline || !this.canStart()) return;
-    this.startError.set(await this.data().start(requestOf(pipeline, this.form())));
+    const repeating = this.active();
+    const again = repeating && repeating.source !== 'none' ? (repeating.from_run ?? repeating.run_id) : undefined;
+    this.startError.set(await this.data().start({ ...requestOf(pipeline, this.form()), ...(when === 'tonight' ? { when } : {}), ...(again ? { regenerated_from: again } : {}) }));
+  }
+
+  async cancelWaiting(): Promise<void> {
+    this.startError.set(await this.data().cancel());
   }
 }

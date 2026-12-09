@@ -4,11 +4,48 @@
       <p class="muted">{{ w.loading }}</p>
     } @else if (loadError(); as message) {
       <p class="error" role="alert" data-testid="trace-error">{{ w.loadFailed }} {{ message }}</p>
+    } @else if (origin(); as o) {
+      <header class="page-head">
+        <a [routerLink]="['/world', params().kind, params().id]" data-action="back-to-entity">{{ w.back('the record') }}</a>
+      </header>
+      <h2 class="run-title">{{ w.originTitle(shortRun(o.run_id)) }}</h2>
+      <section class="origin" data-testid="origin" [attr.data-kind]="o.kind">
+        <p><strong>{{ w.originKind[o.kind] }}.</strong> {{ o.words }}</p>
+        @for (c of o.chosen; track c.slot) {
+          <p>{{ w.chosenAs(slotLabel(c.slot)) }}@if (c.note) { : {{ c.note }} }</p>
+        }
+        @if (o.files.length) {
+          <p class="hint">{{ w.files }}: {{ fileNames(o) }}</p>
+        }
+        @if (o.made_from; as source) {
+          <p>{{ w.madeFrom }} <a [routerLink]="['/world', params().kind, params().id, 'runs', source]" data-testid="origin-source">{{ w.openSource(shortRun(source)) }}</a></p>
+        } @else if (o.candidates.length) {
+          <p class="hint">{{ o.note }}</p>
+          <h3>{{ w.candidatesTitle }}</h3>
+          <ul>
+            @for (r of o.candidates; track r) {
+              <li><a [routerLink]="['/world', params().kind, params().id, 'runs', r]" data-testid="origin-candidate">{{ shortRun(r) }}</a></li>
+            }
+          </ul>
+        }
+      </section>
     } @else if (trace(); as t) {
       <header class="page-head">
         <a [routerLink]="['/world', t.entity.kind, t.entity.id]" data-action="back-to-entity">{{ w.back(t.entity.title) }}</a>
       </header>
       <h2 class="run-title">{{ w.title(shortRun(t.run_id)) }}</h2>
+
+      @if (t.regenerated_from || t.regenerated_as?.length) {
+        <p class="lineage" data-testid="lineage">
+          @if (t.regenerated_from; as from) {
+            {{ w.regeneratedFrom }} <a [routerLink]="['/world', t.entity.kind, t.entity.id, 'runs', from]" data-testid="regenerated-from">{{ shortRun(from) }}</a>.
+          }
+          @if (t.regenerated_as?.length) {
+            {{ w.regeneratedAs }}
+            @for (r of t.regenerated_as; track r) { <a [routerLink]="['/world', t.entity.kind, t.entity.id, 'runs', r]" data-testid="regenerated-as">{{ shortRun(r) }}</a> }
+          }
+        </p>
+      }
 
       <dl class="facts" data-testid="trace-facts">
         <div>
@@ -60,7 +97,7 @@
                     @if (f.kind === 'image' && !fileFailed(f.url)) {
                       <img [src]="f.url" alt="" loading="lazy" (error)="imageFailed(f.url)" />
                     } @else if (f.kind === 'model') {
-                      <span class="tile-text">{{ w.model }}</span>
+                      <app-thumb [src]="f.url" type="model" [name]="name(f)" style="width: 100%; height: 100%; border-radius: 0" data-testid="model-still" />
                     } @else {
                       <span class="tile-text">{{ w.missing }}</span>
                     }

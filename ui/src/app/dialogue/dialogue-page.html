@@ -1,0 +1,203 @@
+<app-world-gate>
+  <section class="world-page dialogue-page" data-page="dialogue">
+    <header class="page-head"><h2>{{ w.title }}</h2></header>
+    <p class="intro">{{ w.intro }}</p>
+
+    @if (error(); as e) {
+      <p class="error" role="alert" data-testid="dialogue-error">{{ e }}</p>
+    }
+    @if (status() === 'loading' && !conversation()) {
+      <p class="muted">{{ w.loading }}</p>
+    } @else if (!source()) {
+      @if (!error()) {
+      <p class="empty" data-testid="dialogue-none">{{ w.none }}</p>
+      }
+    } @else {
+      <div class="dialogue-body">
+        <nav class="people" [attr.aria-label]="source()!.name">
+          @for (c of source()!.conversations; track c.id) {
+            <button type="button" class="person" [attr.data-conversation]="c.id" [attr.aria-current]="(conversation()?.id ?? query().id) === c.id ? 'true' : null" (click)="open(c.id)">
+              <app-thumb class="person-face" [src]="c.portrait" [name]="c.title" />
+              <span class="person-name">{{ c.title }}</span>@if (c.record) { <span class="copy-mark" title="Has a copy">✎</span> }
+            </button>
+          }
+        </nav>
+
+        @if (conversation(); as talk) {
+          <div class="chat" data-testid="dialogue-chat">
+            <h3 class="chat-title">{{ talk.title }}</h3>
+
+            <div class="toolbar" data-testid="dialogue-toolbar">
+              @if (editing()) {
+                <span class="state" data-testid="dialogue-state">{{ dirty() ? w.unsaved : (saveNote() ?? w.copyOf) }}</span>
+                <button type="button" class="act primary" data-testid="dialogue-save" [disabled]="!dirty()" (click)="save()">{{ w.save }}</button>
+                <button type="button" class="act" data-testid="dialogue-write" (click)="openDiff()">{{ w.writeToGame }}</button>
+                <a class="act" [routerLink]="['/world', 'conversation', talk.record!.id]">{{ w.history }}</a>
+                <button type="button" class="act" (click)="open(talk.id)">{{ w.gameView }}</button>
+              } @else {
+                <button type="button" class="act primary" data-testid="dialogue-edit-copy" (click)="editCopy()">{{ summary()?.record ? w.openCopy : w.editCopy }}</button>
+              }
+            </div>
+            @if (saveError(); as e) { <p class="error" role="alert" data-testid="dialogue-save-error">{{ e }}</p> }
+            @if (written(); as done) { <p class="notice" role="status" data-testid="dialogue-written">{{ done }}</p> }
+
+            @if (diff() || diffError()) {
+              <section class="diff-panel" data-testid="dialogue-diff" aria-label="{{ w.diffTitle }}">
+                <h4>{{ w.diffTitle }}</h4>
+                @if (diffError(); as e) { <p class="error" role="alert">{{ e }}</p> }
+                @if (diff(); as d) {
+                  @if (dirty()) { <p class="hint">{{ w.unsavedFirst }}</p> }
+                  @if (!d.changed) { <p class="muted">{{ w.noChange }}</p> }
+                  @else {
+                    <pre class="diff">@for (l of diffLines(); track $index) {<span [class]="'dl ' + l.kind">{{ l.text }}
+</span>}</pre>
+                  }
+                  @if (!d.writable) { <p class="hint">{{ w.readOnly }}</p> }
+                }
+                <div class="diff-actions">
+                  @if (diff(); as d) {
+                    <button type="button" class="act primary" data-testid="dialogue-confirm-write" [disabled]="!d.changed || !d.writable || dirty()" (click)="confirmWrite()">{{ w.confirm }}</button>
+                  }
+                  <button type="button" class="act" (click)="closeDiff()">{{ w.cancel }}</button>
+                </div>
+              </section>
+            }
+
+            @for (b of blocks(); track b.block.id; let bi = $index) {
+              <section class="block" [id]="anchor(b.block)" [attr.data-block]="b.block.id">
+                <header class="block-head">
+                  <span class="block-name">{{ b.block.label }}</span>
+                  @if (b.block.when) { <span class="chip when"><b>{{ w.when }}</b> {{ b.block.when }}</span> }
+                  @for (e of b.block.effect_words; track $index) { <span class="chip effect"><b>{{ w.effects }}</b> {{ e }}</span> }
+                  @if (editing()) {
+                    <span class="tools">
+                      <button type="button" class="mini" [attr.aria-label]="w.up" [title]="w.up" (click)="change(ops.moveBlock(talk, bi, -1))">↑</button>
+                      <button type="button" class="mini" [attr.aria-label]="w.down" [title]="w.down" (click)="change(ops.moveBlock(talk, bi, 1))">↓</button>
+                      @if (b.block.kind !== 'greeting') {
+                        <button type="button" class="mini" [attr.aria-label]="w.remove" [title]="w.remove" (click)="change(ops.removeBlock(talk, bi))">×</button>
+                      }
+                    </span>
+                  }
+                </header>
+
+                @for (l of b.lines; track $index; let li = $index) {
+                  @if (editing()) {
+                    <div class="row editing" [attr.data-line]="bi + '-' + li">
+                      <div class="face" [class.blank]="!l.speaker.portrait">
+                        @if (l.speaker.portrait) { <img [src]="l.speaker.portrait" [alt]="l.speaker.name" width="56" height="56" /> }
+                        @else { <span aria-hidden="true">{{ initials(l.speaker.name) }}</span> }
+                      </div>
+                      <div class="bubble edit" [class.narration-edit]="l.line.kind === 'narration'">
+                        <select class="who-pick" [attr.aria-label]="w.speaker" (change)="change(ops.setLineSpeaker(talk, bi, li, text($event)))">
+                          @for (s of talk.speakers; track s.id) { <option [value]="s.id" [selected]="s.id === l.line.speaker">{{ s.name }}</option> }
+                        </select>
+                        <textarea rows="2" [attr.aria-label]="w.line" [value]="l.line.text" (input)="change(ops.setLineText(talk, bi, li, text($event)))"></textarea>
+                      </div>
+                      <span class="tools">
+                        <button type="button" class="mini" [attr.aria-label]="w.up" [title]="w.up" (click)="change(ops.moveLine(talk, bi, li, -1))">↑</button>
+                        <button type="button" class="mini" [attr.aria-label]="w.down" [title]="w.down" (click)="change(ops.moveLine(talk, bi, li, 1))">↓</button>
+                        <button type="button" class="mini" [attr.aria-label]="w.remove" [title]="w.remove" (click)="change(ops.removeLine(talk, bi, li))">×</button>
+                      </span>
+                    </div>
+                  } @else if (l.line.kind === 'narration') {
+                    <p class="narration">{{ l.line.text }}</p>
+                  } @else {
+                    <div class="row" [class.follow]="!l.first">
+                      <div class="face" [class.blank]="!l.speaker.portrait" [title]="l.speaker.portrait ? l.speaker.name : l.speaker.name + ' (' + w.noHeadshot + ')'">
+                        @if (l.first) {
+                          @if (l.speaker.portrait) { <img [src]="l.speaker.portrait" [alt]="l.speaker.name" width="56" height="56" /> }
+                          @else { <span aria-hidden="true">{{ initials(l.speaker.name) }}</span> }
+                        }
+                      </div>
+                      <div class="bubble">
+                        @if (l.first) { <span class="who">{{ l.speaker.name }}</span> }
+                        {{ l.line.text }}
+                      </div>
+                    </div>
+                  }
+                }
+                @if (editing()) {
+                  <button type="button" class="act add" [attr.data-add-line]="bi" (click)="change(ops.addLine(talk, bi))">+ {{ w.addLine }}</button>
+                }
+
+                @for (v of b.variants; track $index) {
+                  <div class="variant">
+                    <span class="chip when"><b>{{ w.otherwise }}</b> {{ v.when }}</span>
+                    @for (l of v.lines; track $index) {
+                      @if (l.line.kind === 'narration') { <p class="narration">{{ l.line.text }}</p> }
+                      @else { <div class="bubble">{{ l.line.text }}</div> }
+                    }
+                  </div>
+                }
+
+                @if (b.choices.length || editing()) {
+                  <ul class="choices">
+                    @for (c of b.choices; track $index; let ci = $index) {
+                      <li class="row player" [attr.data-choice]="bi + '-' + ci">
+                        @if (editing()) {
+                          <span class="tools">
+                            <button type="button" class="mini" [attr.aria-label]="w.up" [title]="w.up" (click)="change(ops.moveChoice(talk, bi, ci, -1))">↑</button>
+                            <button type="button" class="mini" [attr.aria-label]="w.down" [title]="w.down" (click)="change(ops.moveChoice(talk, bi, ci, 1))">↓</button>
+                            <button type="button" class="mini" [attr.aria-label]="w.remove" [title]="w.remove" (click)="change(ops.removeChoice(talk, bi, ci))">×</button>
+                          </span>
+                        }
+                        <div class="bubble reply">
+                          @if (editing()) {
+                            <input class="reply-input" type="text" [attr.aria-label]="w.reply" [value]="c.choice.text" (input)="change(ops.setChoiceText(talk, bi, ci, text($event)))" />
+                          } @else {
+                            <div class="reply-text">{{ c.choice.text }}</div>
+                          }
+                          <div class="meta">
+                            @if (c.choice.when) { <span class="chip when"><b>{{ w.when }}</b> {{ c.choice.when }}</span> }
+                            @for (e of c.choice.effect_words; track $index) { <span class="chip effect"><b>{{ w.effects }}</b> {{ e }}</span> }
+                            @if (c.choice.once) { <span class="chip">{{ w.once }}</span> }
+                            @if (editing()) {
+                              <label class="goes">{{ w.leadsTo }}
+                                <select [attr.aria-label]="w.leadsTo" (change)="setNext(bi, ci, text($event))">
+                                  <option value="" [selected]="c.choice.next === null">{{ w.end }}</option>
+                                  @for (t of targets(); track t.id) { <option [value]="t.id" [selected]="t.id === c.choice.next">{{ t.label }}</option> }
+                                  @if (c.choice.next !== null && c.choice.missing) { <option [value]="c.choice.next" selected>{{ w.missing }}</option> }
+                                </select>
+                              </label>
+                            } @else if (c.choice.next === null) { <span class="goes">{{ w.ends }}</span> }
+                            @else if (c.choice.missing) { <span class="goes problem">{{ w.missing }}</span> }
+                            @else { <button type="button" class="goes link" (click)="jump(c.choice.next)">{{ w.leads }} {{ c.leads }}</button> }
+                          </div>
+                        </div>
+                        <div class="face" [class.blank]="!c.speaker.portrait" [title]="c.speaker.name">
+                          @if (c.speaker.portrait) { <img [src]="c.speaker.portrait" [alt]="c.speaker.name" width="56" height="56" /> }
+                          @else { <span aria-hidden="true">{{ initials(c.speaker.name) }}</span> }
+                        </div>
+                      </li>
+                    }
+                  </ul>
+                  @if (editing()) {
+                    <button type="button" class="act add right" [attr.data-add-choice]="bi" (click)="change(ops.addChoice(talk, bi))">+ {{ w.addChoice }}</button>
+                  }
+                }
+              </section>
+            } @empty {
+              <p class="empty">{{ w.empty }}</p>
+            }
+
+            @if (editing()) {
+              <div class="add-block">
+                @if (adding(); as kind) {
+                  <input #name type="text" class="name-input" [placeholder]="w.newName" [attr.aria-label]="w.newName" (keydown.enter)="confirmAdding(name.value)" />
+                  <button type="button" class="act primary" (click)="confirmAdding(name.value)">{{ kind === 'topic' ? w.addTopic : w.addResponse }}</button>
+                  <button type="button" class="act" (click)="startAdding(null)">{{ w.cancel }}</button>
+                  @if (addError()) { <span class="error">{{ w.taken }}</span> }
+                } @else {
+                  <button type="button" class="act" data-add-topic (click)="startAdding('topic')">+ {{ w.addTopic }}</button>
+                  <button type="button" class="act" data-add-response (click)="startAdding('node')">+ {{ w.addResponse }}</button>
+                }
+              </div>
+            }
+          </div>
+        } @else {
+          <p class="muted">{{ w.pick }}</p>
+        }
+      </div>
+    }
+  </section>
+</app-world-gate>

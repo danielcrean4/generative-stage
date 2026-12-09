@@ -28,6 +28,7 @@ const DEBOUNCE_MS = 250;
   selector: 'app-parametric-panel',
   imports: [MatButtonModule, ParametricForm],
   template: `
+    @if (parametric()) {
     <section class="panel" data-panel="parametric">
       <h3>{{ w.title }}</h3>
       <p class="hint">{{ w.help }}</p>
@@ -58,6 +59,7 @@ const DEBOUNCE_MS = 250;
         }
       </div>
     </section>
+    }
   `,
   styles: `
     .cols { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 1rem; }
@@ -81,6 +83,8 @@ export class ParametricPanel implements OnDestroy {
   /** Fired after the record's fields or candidates changed on the server. */
   readonly changed = output<{ fields: boolean }>();
 
+  /** Whether the kind is parametric: it has a kit table. A number with a `minimum` in a schema is not enough. */
+  readonly parametric = signal(false);
   readonly row = signal<JsonObject>({});
   readonly preview = signal<PreviewView | null>(null);
   readonly busy = signal(false);
@@ -92,10 +96,21 @@ export class ParametricPanel implements OnDestroy {
 
   constructor() {
     effect(() => {
+      const [slug, kind] = [this.slug(), this.kind()];
+      untracked(() => {
+        this.parametric.set(false);
+        this.api.info(slug, kind).subscribe({
+          next: (info) => this.parametric.set(info.has_kit),
+          error: () => this.parametric.set(false),
+        });
+      });
+    });
+    effect(() => {
       const row = settle(this.model(), this.entity().data);
+      const on = this.parametric();
       untracked(() => {
         this.row.set(row);
-        this.render(0);
+        if (on) this.render(0);
       });
     });
   }

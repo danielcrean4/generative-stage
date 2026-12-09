@@ -85,3 +85,11 @@ def running(tmp_path: Path, bare_pipeline_environment: Path) -> Iterator[Any]:
     found = Running(tmp_path)
     yield found
     found.close()
+
+
+@pytest.fixture(autouse=True)
+def logs_go_to_a_temporary_folder(
+    tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """No test writes into the real ~/Library/Logs."""
+    monkeypatch.setenv("RPG_LOG_DIR", str(tmp_path_factory.mktemp("logs")))

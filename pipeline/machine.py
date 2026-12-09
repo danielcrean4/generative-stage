@@ -11,6 +11,9 @@ the home folder; a relative value is taken from the file's folder.
     tools_python      interpreter with numpy, scipy, trimesh, Pillow and fast-simplification for the image and mesh
                       tools; when unset, the interpreter running the pipeline
     gpu_lock          the machine-wide GPU lock file (gpu_lock.py; docs/gpu_lock.md); host.py has the default
+    gpu_busy_dir      optional: a folder where other programs that need this machine's memory (a game engine's test
+                      runs, say) keep one file per run, named by its pid; a GPU job waits while one names a live
+                      process. Default: `busy` beside the gpu_lock file
     icon_dir          working folder of icon_batch.py
 """
 import json
@@ -20,7 +23,7 @@ from pathlib import Path
 
 CONFIG_ENV = "GENSTAGE_MACHINE_CONFIG"
 DEFAULT_NAME = "machine.json"  # in ~/.config/generative-stage
-KEYS = ("gpu_lock", "icon_dir", "tools_python")  # path keys
+KEYS = ("gpu_lock", "gpu_busy_dir", "icon_dir", "tools_python")  # path keys
 VALUE_KEYS = ("adapters", "defaults")  # structured keys; adapter_config.py validates them
 
 

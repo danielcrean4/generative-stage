@@ -29,8 +29,8 @@ test('generate from the profile and choose a candidate', async ({ page, request 
     await expect(panel).toBeVisible();
 
     await test.step('only the pipelines for a prop, with its brief as the prompt', async () => {
+      await expect(panel.locator('[data-field="pipeline"] option')).toHaveCount(4); // prop, 3D, concept, icon: not the character ones; waits for the list to load
       const options = await panel.locator('[data-field="pipeline"] option').allTextContents();
-      expect(options.length).toBe(4); // prop, 3D, concept, icon: not the character ones
       await expect(panel.locator('[data-field="prompt"]')).toHaveValue('A heavy brass key on a ring.');
       await expect(panel.locator('[data-adapter="image"]')).toBeVisible();
       await expect(panel.locator('[data-adapter="image"] option').first()).toContainText('Default (standin-image)');

@@ -192,6 +192,7 @@ test('trace: a mesh tile opens in the stage detail, and the compare panel sets i
     await page.goto(`/world/prop/${id}/runs/${run}?attempt=${seeded.first}&stage=shape`);
     const strip = page.getByTestId('filmstrip');
     await expect(strip.locator('[data-stage="shape"] [data-file="mesh.glb"]')).toBeVisible();
+    await expect(strip.locator('[data-stage="shape"] [data-file="mesh.glb"] img')).toBeVisible({ timeout: 30_000 }); // a still of the model, not a grey box
     await expect(page.getByTestId('model-viewer')).toHaveCount(0); // nothing 3D is loaded until a tile is opened
 
     await strip.locator('[data-stage="shape"] [data-file="mesh.glb"]').click();

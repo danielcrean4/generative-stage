@@ -16,6 +16,7 @@ every message has the same form: `<file>: key '<key>': <problem>`.
 | `docs_files`       | no       | single markdown files the docs view lists, such as `README.md`     |
 | `source_allowlist` | no       | folders whose files the docs view may show as source               |
 | `external_docs`    | no       | absolute paths of folders of markdown outside the project, shown read-only |
+| `dialogue_sources` | no       | read-only game data the dialogue writer shows: see `core/dialogue`  |
 
 Paths are relative to the folder, must stay inside it and never reach into `.git`. Every path but
 `store` must exist. `external_docs` is the one key of absolute paths: each must be an existing
@@ -28,6 +29,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from core.dialogue.readers import READERS
+from core.dialogue.source import DialogueSource
 from core.errors import BadProjectFiles
 from core.ids import SLUG
 
@@ -44,6 +47,7 @@ CORE_KEYS = (
     "docs_files",
     "source_allowlist",
     "external_docs",
+    "dialogue_sources",
 )
 
 
@@ -67,6 +71,7 @@ class ProjectFile:
     docs_files: tuple[Path, ...] = ()
     source_allowlist: tuple[Path, ...] = ()
     external_docs: tuple[Path, ...] = ()  # absolute folders outside the project, read-only
+    dialogue_sources: tuple[DialogueSource, ...] = ()  # game data the dialogue writer reads
     extra: Mapping[str, Any] = field(default_factory=dict)  # caller-owned keys, unvalidated
 
 
@@ -134,6 +139,68 @@ def _external_docs(file: Path, value: object) -> tuple[Path, ...]:
     return tuple(folders)
 
 
+DIALOGUE_KEYS = ("id", "name", "adapter", "root", "speakers", "dialogue", "portraits", "writable")
+RESERVED_SOURCE_IDS = ("records",)  # path words of the dialogue routes
+
+
+def _dialogue_sources(file: Path, value: object) -> tuple[DialogueSource, ...]:
+    """Each source is an object: `id`, `name`, `adapter` (a reader in core/dialogue), `root` (an absolute folder),
+    and `speakers`, `dialogue` and `portraits` (optional) as paths inside `root`. It is read-only unless `writable` is
+    true, and even then a file is written only when a person confirms the diff."""
+    if not isinstance(value, list):
+        raise ProjectFileError(f"{file}: key 'dialogue_sources': expected a list of objects")
+    sources: list[DialogueSource] = []
+    for i, raw in enumerate(value):
+        key = f"dialogue_sources[{i}]"
+        if not isinstance(raw, dict):
+            raise ProjectFileError(f"{file}: key '{key}': expected an object")
+        for name in raw:
+            if name not in DIALOGUE_KEYS:
+                raise ProjectFileError(f"{file}: key '{key}.{name}': unknown key")
+        slug = text(file, f"{key}.id", raw.get("id"))
+        if not SLUG.fullmatch(slug):
+            raise ProjectFileError(
+                f"{file}: key '{key}.id': {slug!r} must be lowercase letters, digits and hyphens"
+            )
+        if slug in RESERVED_SOURCE_IDS:
+            raise ProjectFileError(f"{file}: key '{key}.id': {slug!r} is reserved")
+        writable = raw.get("writable", False)
+        if not isinstance(writable, bool):
+            raise ProjectFileError(f"{file}: key '{key}.writable': expected true or false")
+        adapter = text(file, f"{key}.adapter", raw.get("adapter"))
+        if adapter not in READERS:
+            raise ProjectFileError(
+                f"{file}: key '{key}.adapter': {adapter!r} is not a reader (known: {', '.join(READERS)})"
+            )
+        root_text = text(file, f"{key}.root", raw.get("root"))
+        if not Path(root_text).is_absolute() or not Path(root_text).is_dir():
+            raise ProjectFileError(
+                f"{file}: key '{key}.root': {root_text!r} is not an existing absolute folder"
+            )
+        root = Path(root_text).resolve()
+        if ".git" in root.parts:
+            raise ProjectFileError(f"{file}: key '{key}.root': {root_text!r} is inside .git")
+        inside = {
+            name: path_inside(file, root, f"{key}.{name}", raw.get(name), place="the dialogue root")
+            for name in ("speakers", "dialogue", *(("portraits",) if "portraits" in raw else ()))
+        }
+        sources.append(
+            DialogueSource(
+                id=slug,
+                name=text(file, f"{key}.name", raw.get("name", slug)),
+                adapter=adapter,
+                root=root,
+                speakers=inside["speakers"],
+                dialogue=inside["dialogue"],
+                portraits=inside.get("portraits"),
+                writable=writable,
+            )
+        )
+    if len({s.id for s in sources}) != len(sources):
+        raise ProjectFileError(f"{file}: key 'dialogue_sources': two sources have the same id")
+    return tuple(sources)
+
+
 def load_project_file(file: Path, extra_keys: Collection[str] = ()) -> ProjectFile:
     """Read and validate one project file. Keys outside core's and `extra_keys` are refused."""
     try:
@@ -175,6 +242,7 @@ def load_project_file(file: Path, extra_keys: Collection[str] = ()) -> ProjectFi
             file, root, "source_allowlist", raw.get("source_allowlist", [])
         ),
         external_docs=_external_docs(file, raw.get("external_docs", [])),
+        dialogue_sources=_dialogue_sources(file, raw.get("dialogue_sources", [])),
         extra={key: raw[key] for key in raw if key not in CORE_KEYS},
     )
 
@@ -187,3 +255,21 @@ def write_project_file(folder: Path, slug: str, name: str, schema_dir: str) -> P
     content = {"slug": slug, "name": name, "schema_dir": schema_dir, "pipelines": []}
     file.write_text(json.dumps(content, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     return file
+
+
+def write_dialogue_sources(file: Path, sources: object) -> ProjectFile:
+    """Replace the file's `dialogue_sources` with `sources` (the raw list the file holds). The new file is
+    checked exactly as `load_project_file` checks it before it replaces the old one; on a problem nothing changes."""
+    if not isinstance(sources, list):
+        raise ProjectFileError(f"{file}: key 'dialogue_sources': expected a list of objects")
+    raw = json.loads(file.read_text(encoding="utf-8"))
+    raw["dialogue_sources"] = sources
+    temp = file.with_name(f".{file.name}.studio-write")
+    temp.write_text(json.dumps(raw, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    try:
+        load_project_file(temp)
+    except ProjectFileError as error:
+        temp.unlink(missing_ok=True)
+        raise ProjectFileError(str(error).replace(str(temp), str(file))) from error
+    temp.replace(file)
+    return load_project_file(file)

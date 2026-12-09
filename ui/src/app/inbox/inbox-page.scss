@@ -1,0 +1,40 @@
+.tabs { display: flex; gap: 0.5rem; margin: 1rem 0 0.5rem;
+  button { padding: 0.4rem 0.9rem; border: 0; border-radius: 0.5rem; background: transparent; color: inherit; font: inherit; cursor: pointer;
+    &[aria-selected='true'] { background: var(--mat-sys-secondary-container); color: var(--mat-sys-on-secondary-container); }
+  }
+}
+.badge { margin-left: 0.4rem; padding: 0.05rem 0.45rem; border-radius: 1rem; font-size: 0.75rem; background: var(--mat-sys-primary); color: var(--mat-sys-on-primary);
+  &.plain { background: var(--mat-sys-surface-container-high); color: inherit; }
+}
+.filter { display: block; margin: 0.5rem 0; font-size: 0.9rem; }
+.rows { list-style: none; margin: 0; padding: 0; }
+.row { display: grid; grid-template-columns: 7rem minmax(0, 1fr) auto; gap: 1rem; align-items: center; padding: 0.6rem 0; border-top: 1px solid var(--mat-sys-outline-variant);
+  &.slim { grid-template-columns: minmax(0, 1fr) auto; }
+  .thumb { width: 7rem; height: 7rem; display: grid; place-items: center; border-radius: 0.5rem; overflow: hidden; background: var(--mat-sys-surface-container);
+    app-thumb { width: 100%; height: 100%; border-radius: 0; font-size: 1.6rem; }
+  }
+  .what { display: flex; flex-direction: column; gap: 0.15rem; min-width: 0; overflow-wrap: anywhere; }
+  .meta { font-size: 0.8rem; opacity: 0.7; }
+  .problem { font-size: 0.85rem; color: var(--mat-sys-error); }
+  .verdict { display: flex; flex-direction: column; align-items: flex-end; gap: 0.3rem; }
+  .mark { padding: 0.15rem 0.6rem; border-radius: 1rem; font-size: 0.8rem; font-weight: 600; background: var(--mat-sys-surface-container-high);
+    &[data-verdict='pass'] { background: #1f5d32; color: #fff; }
+    &[data-verdict='review'] { background: #8a5a00; color: #fff; }
+    &[data-verdict='fail'] { background: #8c1d18; color: #fff; }
+  }
+}
+@media (max-width: 600px) { .row { grid-template-columns: 4.5rem minmax(0, 1fr); .thumb { width: 4.5rem; height: 4.5rem; } .verdict { grid-column: 1 / -1; flex-direction: row; justify-content: flex-start; } } }
+.muted { opacity: 0.7; }
+.error { color: var(--mat-sys-error); }
+
+.decide {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.3rem;
+
+  input {
+    flex: 1 1 10rem;
+    min-width: 0;
+  }
+}

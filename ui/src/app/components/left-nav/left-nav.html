@@ -44,6 +44,18 @@
     <span matListItemIcon class="glyph">⇉</span>
     <span matListItemTitle>{{ w.story }}</span>
   </a>
+  <a mat-list-item [routerLink]="['/dialogue']" routerLinkActive #dialogueLink="routerLinkActive" [activated]="dialogueLink.isActive" data-nav="dialogue">
+    <span matListItemIcon class="glyph">❞</span>
+    <span matListItemTitle>{{ w.dialogue }}</span>
+  </a>
+  <a mat-list-item [routerLink]="['/game']" routerLinkActive #gameLink="routerLinkActive" [activated]="gameLink.isActive" data-nav="game">
+    <span matListItemIcon class="glyph">⟳</span>
+    <span matListItemTitle>{{ w.game }}</span>
+  </a>
+  <a mat-list-item [routerLink]="['/stage']" routerLinkActive #stageLink="routerLinkActive" [activated]="stageLink.isActive" data-nav="stage">
+    <span matListItemIcon class="glyph">◫</span>
+    <span matListItemTitle>{{ w.stage }}</span>
+  </a>
   <a mat-list-item [routerLink]="['/statistics']" routerLinkActive #statsLink="routerLinkActive" [activated]="statsLink.isActive" data-nav="statistics">
     <span matListItemIcon class="glyph">▥</span>
     <span matListItemTitle>{{ w.statistics }}</span>
@@ -55,9 +67,9 @@
   </a>
 
   <h3 matSubheader>Modules</h3>
-  <a mat-list-item [routerLink]="['/runs']" routerLinkActive #runsLink="routerLinkActive" [activated]="runsLink.isActive">
+  <a mat-list-item [routerLink]="['/inbox']" routerLinkActive #inboxLink="routerLinkActive" [activated]="inboxLink.isActive" data-nav="inbox">
     <span matListItemIcon>▶︎</span>
-    <span matListItemTitle>Runs</span>
+    <span matListItemTitle>Inbox</span>
   </a>
   <a mat-list-item [routerLink]="['/docs']" routerLinkActive #docsLink="routerLinkActive" [activated]="docsLink.isActive">
     <span matListItemIcon>📖</span>

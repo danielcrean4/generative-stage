@@ -23,6 +23,7 @@ class FakeEngine implements ViewerEngine {
   seek(s: number): void { this.calls.push(`seek:${s}`); }
   setSpeed(x: number): void { this.calls.push(`speed:${x}`); }
   setLoop(on: boolean): void { this.calls.push(`loop:${on}`); }
+  snapshot(): string { return 'data:image/png;base64,AAAA'; }
   onPlayback(l: (s: PlaybackState) => void): void { this.listener = l; }
   dispose(): void { this.calls.push('dispose'); }
 }

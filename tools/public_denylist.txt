@@ -1,0 +1,7 @@
+# Text that must never reach this public repository: one extended regex a line, matched case-insensitively.
+# tools/public_check.sh also reads a private list outside the repository, for names that would be leaked by being
+# listed here: $GENSTAGE_PRIVATE_DENYLIST, else ~/.config/generative-stage/private_denylist.txt.
+/Users/
+@gmail\.com
+-----BEGIN [A-Z ]*PRIVATE KEY-----
+(api|secret)_?key["']?[[:space:]]*[:=][[:space:]]*["'][A-Za-z0-9_-]{16,}

@@ -1,0 +1,54 @@
+<app-world-gate>
+  <section class="compare" data-page="compare">
+    <header class="page-head">
+      <a [routerLink]="['/world', kind(), id()]" data-action="back-to-entity">{{ w.back }}</a>
+      <h2>{{ w.title }}</h2>
+    </header>
+    @if (data(); as d) {
+      @if (d.error(); as message) {
+        <p class="error" role="alert">{{ message }}</p>
+      }
+      @if (!d.loaded()) {
+        <p class="muted">{{ w.loading }}</p>
+      } @else if (!job()) {
+        <p class="hint" data-testid="compare-none">{{ w.none }}</p>
+      } @else {
+        <p class="hint">{{ w.help }}</p>
+        @if (jobs().length > 1) {
+          <label class="run-pick">{{ w.run }}
+            <select data-testid="compare-run" [value]="job()!.job.id" (change)="pick($any($event.target).value)">
+              @for (j of jobs(); track j.job.id) {
+                <option [value]="j.job.id" [selected]="j.job.id === job()!.job.id">{{ shortId(j.job.id) }}</option>
+              }
+            </select>
+          </label>
+        }
+        @if (error(); as message) {
+          <p class="error" role="alert" data-testid="compare-error">{{ message }}</p>
+        }
+        <div class="sheet" data-testid="compare-sheet" [style.--rows]="rows()" [style.--cols]="pairs().length">
+          @for (pair of pairs(); track pair.attempt; let n = $index) {
+            <div class="pair" [attr.data-attempt]="pair.attempt">
+              <h3 [attr.title]="pair.attempt">{{ w.attempt(pair.attempt, n + 1) }}</h3>
+              @for (tile of pair.tiles; track tile.candidate) {
+                <button type="button" class="tile" [class.is-chosen]="isChosen(tile)" [attr.data-tile]="tile.candidate" [attr.data-verdict]="tile.verdict" [attr.data-kind]="tile.kind" [attr.aria-label]="w.choose(tile.name, slotName(tile), isChosen(tile))" [attr.aria-pressed]="isChosen(tile)" [disabled]="choosing() !== null" (click)="choose(tile)">
+                  <app-thumb [src]="url(tile)" [type]="tile.kind" [name]="tile.name" class="picture" />
+                  @if (isChosen(tile)) { <span class="tag">{{ w.chosen }}</span> }
+                  <span class="caption">
+                    <span class="file">{{ tile.name }} <span class="slot">{{ slotName(tile) }}</span></span>
+                    @if (tile.verdict; as v) {
+                      <span class="badge" [class]="'badge ' + v" [attr.data-verdict]="v">{{ w.verdict[v] }}</span>
+                    } @else {
+                      <span class="badge none">{{ w.noGate }}</span>
+                    }
+                    @if (tile.reason) { <span class="reason" data-testid="tile-reason">{{ tile.reason }}</span> }
+                  </span>
+                </button>
+              }
+            </div>
+          }
+        </div>
+      }
+    }
+  </section>
+</app-world-gate>

@@ -98,7 +98,7 @@ test('trace, statistics and choosing', async ({ page, request }) => {
       await expect(strip.locator('[data-stage="concept"] [data-testid="stage-time"]')).toHaveText('1 min 03 s');
       await expect(strip.locator('[data-stage="tidy"]')).toContainText('Reused');
       await expect(strip.locator('[data-stage="shape"] [data-verdict="fail"]')).toBeVisible();
-      await expect(strip.locator('[data-stage="shape"]')).toContainText('3D file');
+      await expect(strip.locator('[data-stage="shape"] [data-file="mesh.glb"] app-thumb')).toBeVisible(); // a stand-in file that cannot be drawn shows initials
       await expect(page.getByTestId('attempt-status')).toHaveText('failed');
 
       // The chosen stage is open: its prompt, inputs context, model and time.

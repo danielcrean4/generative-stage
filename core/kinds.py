@@ -44,6 +44,7 @@ from core.story_marks import Mark, marks
 from core.vocabulary import VOCABULARY_FILE, Vocabulary, load_vocabulary
 
 KINDS_FILE = "kinds.json"
+BUILTIN = Path(__file__).parent / "builtin_kinds"  # kinds the Studio's own pages need
 LINK_TYPES_FILE = "link_types.json"
 DEFAULT_TAGS_FIELD = "tags"
 KIND_KEYS = ("id", "label", "plural_label", "schema", "title_field", "icon")
@@ -410,10 +411,15 @@ def _load_link_types(folder: Path, kinds: Mapping[str, Kind]) -> dict[str, LinkT
 
 
 def load_catalogue(folder: Path) -> Catalogue:
-    """Read and check every kind and link type in a schema folder."""
+    """Read and check every kind and link type in a schema folder, plus the built-in kinds
+    (`conversation` for the dialogue writer, `scene` for the Stage) the folder does not define.
+    A game's own kinds are never written into, so a game that has a `dialogue` or `scene` kind
+    of its own does not collide with the Studio's."""
     if not folder.is_dir():
         raise BadProjectFiles(f"{folder}: the schema folder does not exist", "bad_schema")
     kinds = _load_kinds(folder)
+    for kind_id, kind in _load_kinds(BUILTIN).items():
+        kinds.setdefault(kind_id, kind)  # a project that defines the id keeps its own
     vocabulary = load_vocabulary(folder)
     if vocabulary is None:
         for kind in kinds.values():

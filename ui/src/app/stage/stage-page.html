@@ -1,0 +1,125 @@
+<app-world-gate>
+  <section class="world-page stage-page" data-page="stage" [attr.data-state]="state()">
+    <header class="page-head">
+      <h2>{{ w.title }}</h2>
+    </header>
+    <p class="intro">{{ w.intro }}</p>
+
+    @if (status() === 'loading') {
+      <p class="muted">{{ w.loading }}</p>
+    } @else if (error(); as e) {
+      <p class="error" role="alert">{{ e }}</p>
+    }
+
+    <div class="scene-bar">
+      <label>
+        {{ w.scene }}
+        <select data-testid="stage-scene" (change)="pick(text($event))">
+          <option value="" [selected]="!record()">—</option>
+          @for (s of scenes(); track s.id) {
+            <option [value]="s.id" [selected]="s.id === record()?.id">{{ s.title }}</option>
+          }
+        </select>
+      </label>
+      @if (naming()) {
+        <label>
+          {{ w.name }}
+          <input #sceneName type="text" data-testid="stage-new-name" (keydown.enter)="create(sceneName.value)" />
+        </label>
+        <button type="button" class="act primary" data-testid="stage-create" (click)="create(sceneName.value)">{{ w.create }}</button>
+      } @else {
+        <button type="button" class="act" data-testid="stage-new" (click)="naming.set(true)">{{ w.newScene }}</button>
+      }
+      <span class="spacer"></span>
+      @if (record()) {
+        <span class="state" data-testid="stage-state">{{ dirty() ? w.unsaved : (saveNote() ?? '') }}</span>
+        <button type="button" class="act primary" data-testid="stage-save" [disabled]="!dirty()" (click)="save()">{{ w.save }}</button>
+      }
+    </div>
+    @if (saveError(); as e) {
+      <p class="error" role="alert" data-testid="stage-save-error">{{ e }}</p>
+    }
+    @if (status() === 'ready' && !scenes().length && !naming()) {
+      <p class="muted" data-testid="stage-none">{{ w.noScenes }}</p>
+    }
+
+    <div class="stage-body">
+      <div class="viewport">
+        <canvas #canvas tabindex="0" role="img" [attr.aria-label]="w.canvas" data-testid="stage-canvas"></canvas>
+        @if (engineState() === 'unavailable') {
+          <p class="overlay error" role="alert">{{ w.unavailable }}</p>
+        }
+        <div class="bar" role="group" aria-label="Gizmo">
+          @for (m of modes; track m.mode) {
+            <button type="button" class="act" [attr.data-mode]="m.mode" [attr.aria-pressed]="mode() === m.mode" (click)="setMode(m.mode)">{{ m.label }}</button>
+          }
+          <button type="button" class="act" data-action="reset-view" (click)="resetView()">{{ w.reset }}</button>
+        </div>
+      </div>
+
+      @if (record()) {
+        <aside class="side">
+          <h3>{{ w.pieces }}</h3>
+          @if (!rows().length) {
+            <p class="muted">{{ w.none }}</p>
+          }
+          <ul class="piece-list" data-testid="stage-pieces">
+            @for (r of rows(); track r.piece.id) {
+              <li [attr.data-piece]="r.piece.id" [attr.data-status]="r.url ? r.status : 'error'" [class.on]="r.piece.id === selected()">
+                <button type="button" class="pick" [attr.aria-current]="r.piece.id === selected() ? 'true' : null" (click)="select(r.piece.id)">
+                  <strong>{{ r.title }}</strong>
+                  <small>{{ r.url ? r.how : w.missingFile }}</small>
+                </button>
+                <button type="button" class="act" [attr.aria-label]="w.remove + ' ' + r.title" data-action="remove-piece" (click)="removeSelected(r.piece.id)">×</button>
+              </li>
+            }
+          </ul>
+
+          @if (current(); as p) {
+            <div class="numbers" data-testid="stage-numbers">
+              @for (g of parts; track g.part) {
+                <fieldset>
+                  <legend>{{ g.label }}</legend>
+                  @for (axis of [0, 1, 2]; track axis) {
+                    <label>
+                      {{ w.axes[axis] }}
+                      <input type="number" [step]="g.step" [value]="p[g.part][axis]" [attr.data-field]="g.part + '-' + w.axes[axis]" (change)="setAxis(g.part, $any(axis), $event)" />
+                    </label>
+                  }
+                </fieldset>
+              }
+            </div>
+          }
+
+          <h3>{{ w.add }}</h3>
+          <div class="add">
+            <label>
+              {{ w.entity }}
+              <select data-testid="stage-add-entity" (change)="chooseEntity(text($event))">
+                <option value="" [selected]="!addEntity()">—</option>
+                @for (e of pickable(); track e.id) {
+                  <option [value]="e.id" [selected]="e.id === addEntity()">{{ e.title }}</option>
+                }
+              </select>
+            </label>
+            @if (addEntity() && !addLoading()) {
+              @if (addOptions().length) {
+                <label>
+                  {{ w.file }}
+                  <select data-testid="stage-add-file" (change)="addSlot.set(text($event))">
+                    @for (o of addOptions(); track o.slot) {
+                      <option [value]="o.slot" [selected]="o.slot === addSlot()">{{ o.label }}</option>
+                    }
+                  </select>
+                </label>
+                <button type="button" class="act primary" data-testid="stage-add" (click)="addPiece()">{{ w.addPiece }}</button>
+              } @else {
+                <p class="muted">{{ w.noFile }}</p>
+              }
+            }
+          </div>
+        </aside>
+      }
+    </div>
+  </section>
+</app-world-gate>

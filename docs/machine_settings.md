@@ -14,6 +14,7 @@ never asks for one. `pipeline/machine.py` is the one reader.
 | `defaults` | `{kind: adapter id}`: the adapter a stage runs when it names none | every model stage |
 | `tools_python` | interpreter with numpy, scipy, trimesh, Pillow and fast-simplification (`pipeline/requirements.txt`; `./install.sh` makes `.venv-tools` and names it here); when unset, the interpreter running the pipeline | every image and mesh tool |
 | `gpu_lock` | the machine-wide GPU lock file ([GPU lock](gpu_lock.md)) | every adapter whose entry says `"gpu": true` |
+| `gpu_busy_dir` | optional (default: `busy` beside the `gpu_lock` file): a folder of pid files of other programs that need the memory; GPU jobs wait while one names a live process ([GPU lock](gpu_lock.md)) | every adapter whose entry says `"gpu": true` |
 | `icon_dir` | working folder of `icon_batch.py` | `icon_batch.py` |
 
 With no file, or an empty one, every model stage uses the stand-in adapters: the pipeline runs end to end with no model

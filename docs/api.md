@@ -319,6 +319,19 @@ chosen for the entity.
 have one choice per slot, such as `main` and `mesh`. Choosing also attaches the run. Choices are
 never overwritten: the newest choice in a slot is the current one.
 
+The reply adds `approval`: choosing writes the person's [approval mark](approval.md) into the job record
+beside the candidate (`{"state": "approved", ...}`), says `no_record` when there is none (nothing written), or
+carries `problem` and `message` when it could not (`person_not_set`). `GET .../chosen/{slot}/approval` reads the
+same status, and `POST /api/v1/inbox/{n}/approval` with `{"decision": "approve" | "reject", "note": ""}` does the
+Inbox's Approve and Reject.
+
+### `GET .../pictures`
+
+The picture of each record, for the lists that name records: `{"pictures": {"<entity id>": {"url", "type", "slot"}}}`,
+only for records that have one. It is the file chosen in the `main` slot, else `icon`, else another slot, an image
+before a 3D file; `type` is `image` or `model` (the page draws a still of a model in the browser). `?kind=` limits
+it to one kind. A record with nothing chosen, or whose file is gone, has no entry and the list shows its initials.
+
 ### `GET .../entities/{id}/chosen` and `GET .../entities/{id}/choices`
 
 `chosen` returns the current choice per slot:
@@ -370,6 +383,27 @@ Each stage, in the order it ran, then planned stages that never started:
 | `inputs` | `[{name, from, sha256}]` |
 | `gates` | `[{file, outcome, reasons, measures, limits}]`; `outcome` is `pass`, `review`, `fail` or null; `measures` and `limits` are `[{name, value}]` |
 | `files` | `[{name, kind, media_type, size, candidate, url}]`; `kind` is `image`, `model` or `other`; `candidate` is the path inside the run that `POST .../chosen` takes; `url` serves it through the candidate-file route above |
+
+The trace also carries `regenerated_from` (the run this one repeats, or null) and `regenerated_as` (the runs started from
+this one).
+
+A run with no attempts answers the trace route 404 `attempt_not_found`; that is not a dead end. The two routes below read it.
+
+### `GET .../entities/{id}/runs/{run_id}/origin`
+
+What a run is, in a few lines, for a run that has no trace (a `processed-*` copy of a made file, an import):
+`{run_id, kind (processed, imported, run), words, files: [{name, ...}], chosen: [{slot, note}], made_from, candidates, note}`.
+`made_from` is read from an optional `provenance.json` in the run, `{"made_from": {"run_id": "..."}}`, written by the game-side
+install step (the contract is ticketed there); a run without it says its source is not recorded and `candidates` lists the
+record's generated runs to look at instead. `GET` only.
+
+### `GET .../entities/{id}/runs/{run_id}/recipe` and `GET .../entities/{id}/chosen/{slot}/recipe`
+
+The recipe a run was made from, read from its job, else from the `attempt.json` it left (seed, sources, stage prompts), never
+guessed: `{recipe: {run_id, source (job, attempt, none), pipeline, prompt, choices, adapters, from_run, note}}`. A processed run
+answers with the recipe of the run it was made from when that is recorded. The `chosen` route answers
+`{recipe, others}` for the file chosen in the slot, with the record's other runs that have a recipe. Models (`adapters`) are shown
+and never reused: Generate again leaves them open. `GET` only.
 
 ### `GET /api/v1/projects/{slug}/statistics`
 
@@ -428,6 +462,11 @@ project's condition vocabulary. They are described in [condition vocabulary](voc
 
 `GET .../story` and `GET .../story?entity=<id>` give the project's story graph, read from its
 entities, links and `x-story` marks. They are described in [story graph](story_graph.md).
+
+## Dialogue
+
+`GET .../dialogue` and the routes under it read conversations and headshots from the game data a project's
+`dialogue_sources` name, through an adapter. They are described in [dialogue](dialogue.md). `GET/PUT .../game` and `POST .../game/reimport` connect a game folder and re-import copies: [game folder](game.md).
 
 ## Notes
 
@@ -543,6 +582,19 @@ recipe keeps the run and candidate it resolved to, never a path). A request neve
 pipeline does not declare, an out-of-range value, an adapter id that is not configured or is of the wrong kind
 is refused with 422 and a field pointer such as `/choices/seed` ([adapters](adapters.md), "Trust rule").
 
+`when` (optional, `now` or `tonight`; not part of the recipe's choices) says when the run may start. `tonight` hands the run to
+the generation spool (the machine config's `stage_command`, [configuration](../server/docs/configuration.md)) as a
+`studio-run` job instead of starting it: the run is `waiting` ("Waiting for tonight") for exactly as long as the spool holds the
+job pending, the spool starts it inside its night window once Godot and the gate stand back, and a restart of the Studio
+leaves the wait as it was. Without a `stage_command` it answers 409 `no_spool`. `POST /api/v1/projects/{slug}/jobs/{job}/cancel`
+removes the pending spool file of a waiting run (its status becomes `cancelled`; 409 `not_waiting` otherwise). The spool's own
+call, `POST /api/v1/projects/{slug}/jobs/{job}/runs/{run}/execute`, runs a waiting run on this server and answers
+`{"run", "status"}` when it ends (409 `not_waiting` for a run that is not waiting). A waiting run the spool no longer holds is
+marked `failed` the next time the job is read. Run statuses are `waiting`, `queued`, `running`, `succeeded`, `failed` and `cancelled`.
+
+`regenerated_from` (optional) is the id of an attached run of the same record this one repeats (Generate again); it is checked
+to exist, kept in the recipe, noted on the attached run ("regenerated from run X") and shown as a link both ways on the trace.
+
 The job's recipe keeps the prompt, the adapters named and every choice with its value, so a later reader sees
 what the run used. `candidates: n` runs the pipeline for `n` seeds, `seed`, `seed + 1`, and so on, in one process
 (`pipeline_run.py --candidates n`) that takes the machine GPU lock once and holds it until the last seed ends; each seed
@@ -559,7 +611,10 @@ the entity (see Runs and chosen candidates): a succeeded run so a person can cho
 (`attached`: the run is attached to the entity, so `GET .../runs/{run}/trace` answers).
 Each candidate has `candidate` (its path inside the run, as `chosen` takes it) and `verdict`:
 `pass`, `review` or `fail`, the worst gate report of the stage that made it, or `null` when the
-candidate has no stage report (it is not under `attempts/<attempt>/<stage>/`).
+candidate has no stage report (it is not under `attempts/<attempt>/<stage>/`). `reason` is the first reason that gate
+gives for a `fail` or `review` ("3 pieces, limit 1"), else `null`. The Compare page
+(`/world/{kind}/{id}/compare?run=`) reads these: a contact sheet of a run's pictures and 3D files, one column per attempt,
+each tile with its verdict and reason; a click chooses it (images fill `main`, 3D files `mesh`), as `POST .../chosen` does.
 A run has a `status` and a `log_tail` (the end of its log).
 
 ## Exports

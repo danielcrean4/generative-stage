@@ -224,6 +224,13 @@ svg {
     }
   }
 
+  .row-face {
+    width: 1.8rem;
+    height: 1.8rem;
+    font-size: 0.7rem;
+    align-self: center;
+  }
+
   .row {
     display: flex;
     flex-wrap: wrap;

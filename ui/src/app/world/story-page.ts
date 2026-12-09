@@ -2,11 +2,12 @@ import { Component, ElementRef, computed, effect, inject, signal, viewChild } fr
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom, map } from 'rxjs';
+import { Thumb } from '../pictures/thumb';
 import { EDGE_WORDS, around, entityOptions, nodeName, problemCount, short, withStory } from './story-model';
 import { NODE_HEIGHT, NODE_WIDTH, layout } from './story-layout';
 import { WorldApi } from './world-api';
 import { WorldGate } from './world-gate';
-import { StoryEdge, StoryEdgeKind, StoryGraph } from './world-models';
+import { Picture, StoryEdge, StoryEdgeKind, StoryGraph, StoryNode } from './world-models';
 import { WorldProjectService } from './world-project.service';
 
 const WORDS = {
@@ -43,7 +44,7 @@ const TEXT_LIMIT = 30;
 /** The project's story graph, read-only: all entities, or one in full, as a drawing or a list. */
 @Component({
   selector: 'app-story-page',
-  imports: [WorldGate, RouterLink],
+  imports: [WorldGate, RouterLink, Thumb],
   styleUrls: ['./world-pages.scss', './story-page.scss'],
   templateUrl: './story-page.html',
 })
@@ -72,6 +73,8 @@ export class StoryPage {
   readonly mode = signal<'graph' | 'list'>(typeof matchMedia === 'function' && matchMedia(NARROW).matches ? 'list' : 'graph');
   readonly selected = signal<string | null>(null);
   private readonly panel = viewChild<ElementRef<HTMLElement>>('panel');
+  /** The picture of each record that has one, by entity id: shown on its nodes and rows. */
+  readonly pictures = signal<Record<string, Picture>>({});
   private overviewOf: string | null = null; // the project the overview was read for
 
   readonly options = computed(() => {
@@ -128,6 +131,11 @@ export class StoryPage {
     return node ? nodeName(node) : id;
   }
 
+  /** The picture of a node's record: only a root node, which stands for the record, has one. */
+  pictureOf(node: StoryNode): Picture | null {
+    return node.pointer ? null : (this.pictures()[node.entity] ?? null);
+  }
+
   edgeText(edge: StoryEdge): string {
     return edge.text || edge.label || this.edgeWords[edge.kind];
   }
@@ -151,6 +159,7 @@ export class StoryPage {
     try {
       if (this.overviewOf !== slug) {
         this.overview.set(await firstValueFrom(this.api.story(slug)));
+        this.pictures.set(await firstValueFrom(this.api.pictures(slug)).catch(() => ({}) as Record<string, Picture>));
         this.overviewOf = slug;
       }
       this.focus.set(entity ? await firstValueFrom(this.api.story(slug, entity)) : null);

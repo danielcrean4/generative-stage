@@ -116,6 +116,15 @@ class Engine implements ViewerEngine {
     return { ...info, clips: this.clips.map((c) => c.info) };
   }
 
+  snapshot(size: number): string {
+    this.renderer.setPixelRatio(1);
+    this.renderer.setSize(size, size, false);
+    this.camera.aspect = 1;
+    this.camera.updateProjectionMatrix();
+    this.renderer.render(this.scene, this.camera);
+    return this.canvas.toDataURL('image/png'); // read in the same task as the render, before the buffer is cleared
+  }
+
   resetView(): void {
     this.camera.position.copy(this.home.position);
     this.controls.target.copy(this.home.target);

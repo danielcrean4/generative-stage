@@ -1,0 +1,227 @@
+.dialogue-body {
+  display: grid;
+  grid-template-columns: 13rem minmax(0, 1fr);
+  gap: 1.25rem;
+  align-items: start;
+}
+
+.people {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  position: sticky;
+  top: 0.5rem;
+  max-height: calc(100vh - 8rem);
+  overflow-y: auto;
+
+  .person-face {
+    width: 2rem;
+    height: 2rem;
+    border-radius: 50%;
+    font-size: 0.75rem;
+  }
+
+  .person {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    text-align: left;
+    padding: 0.3rem 0.7rem;
+    border: 0;
+    border-radius: 0.5rem;
+    background: transparent;
+    color: var(--mat-sys-on-surface);
+    font: inherit;
+    cursor: pointer;
+
+    &:hover {
+      background: var(--mat-sys-surface-container);
+    }
+    &[aria-current='true'] {
+      background: var(--mat-sys-secondary-container);
+      color: var(--mat-sys-on-secondary-container);
+    }
+  }
+}
+
+.chat {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  max-width: 44rem;
+}
+
+.chat-title {
+  margin: 0;
+}
+
+.block {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  scroll-margin-top: 0.5rem;
+}
+
+.block-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: center;
+  padding-bottom: 0.25rem;
+  border-bottom: 1px solid var(--mat-sys-outline-variant);
+}
+
+.block-name {
+  font-weight: 600;
+  margin-right: 0.25rem;
+}
+
+.row {
+  display: flex;
+  gap: 0.6rem;
+  align-items: flex-start;
+
+  &.follow {
+    margin-top: -0.25rem;
+  }
+  &.player {
+    justify-content: flex-end;
+  }
+}
+
+.face {
+  flex: 0 0 56px;
+  width: 56px;
+  height: 56px;
+
+  img {
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    object-fit: cover;
+    background: var(--mat-sys-surface-container);
+    border: 1px solid var(--mat-sys-outline-variant);
+  }
+
+  &.blank span {
+    display: flex;
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    align-items: center;
+    justify-content: center;
+    background: var(--mat-sys-surface-container-high);
+    color: var(--mat-sys-on-surface-variant);
+    font-weight: 600;
+  }
+}
+
+.bubble {
+  position: relative;
+  padding: 0.55rem 0.8rem;
+  border-radius: 0.2rem 1rem 1rem 1rem;
+  background: var(--mat-sys-surface-container);
+  line-height: 1.45;
+  max-width: 34rem;
+  overflow-wrap: anywhere;
+
+  .who {
+    display: block;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--mat-sys-on-surface-variant);
+    margin-bottom: 0.1rem;
+  }
+
+  &.reply {
+    border-radius: 1rem 0.2rem 1rem 1rem;
+    background: var(--mat-sys-primary-container);
+    color: var(--mat-sys-on-primary-container);
+  }
+}
+
+.reply-text {
+  font-weight: 500;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  align-items: center;
+  margin-top: 0.35rem;
+}
+
+.narration {
+  margin: 0 0 0 4.1rem;
+  font-style: italic;
+  color: var(--mat-sys-on-surface-variant);
+  max-width: 34rem;
+}
+
+.variant {
+  margin-left: 4.1rem;
+  padding-left: 0.75rem;
+  border-left: 2px dashed var(--mat-sys-outline-variant);
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  align-items: flex-start;
+}
+
+.choices {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.chip {
+  font-size: 0.75rem;
+  padding: 0.1rem 0.5rem;
+  border-radius: 0.75rem;
+  border: 1px solid var(--mat-sys-outline-variant);
+  background: var(--mat-sys-surface);
+  color: var(--mat-sys-on-surface-variant);
+
+  b {
+    font-weight: 600;
+    margin-right: 0.2rem;
+  }
+  &.when {
+    border-color: var(--mat-sys-tertiary);
+  }
+  &.effect {
+    border-color: var(--mat-sys-primary);
+  }
+}
+
+.goes {
+  font-size: 0.8rem;
+
+  &.link {
+    border: 0;
+    background: none;
+    padding: 0;
+    font: inherit;
+    font-size: 0.8rem;
+    color: var(--mat-sys-primary);
+    text-decoration: underline;
+    cursor: pointer;
+  }
+  &.problem {
+    color: var(--mat-sys-error);
+  }
+}
+
+@media (max-width: 600px) {
+  .dialogue-body {
+    grid-template-columns: 1fr;
+  }
+  .people {
+    position: static;
+    max-height: 10rem;
+  }
+}

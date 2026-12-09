@@ -22,7 +22,7 @@ from uuid import uuid4
 from core.errors import NotFound
 
 FILE_NAME = "jobs.sqlite3"
-STATUSES = ("queued", "running", "succeeded", "failed")
+STATUSES = ("waiting", "queued", "running", "succeeded", "failed", "cancelled")
 
 
 # `component` is a column an earlier version wrote; a job made now leaves it empty.

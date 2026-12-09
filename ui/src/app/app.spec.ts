@@ -48,6 +48,7 @@ describe('App', () => {
     (await vi.waitFor(() => http.expectOne('/api/v1/projects/sample/entities'))).flush({
       entities: [{ id: 'a', kind: 'prop' }, { id: 'b', kind: 'prop' }],
     });
+    (await vi.waitFor(() => http.expectOne('/api/v1/projects/sample/game'))).flush({ read_at: '', sources: [] });
     await fixture.whenStable();
     fixture.detectChanges();
 

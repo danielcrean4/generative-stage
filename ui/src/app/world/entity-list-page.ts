@@ -4,14 +4,18 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
+import { MatMenuModule } from '@angular/material/menu';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { firstValueFrom, map } from 'rxjs';
+import { Thumb } from '../pictures/thumb';
 import { formBadge } from './kind-families';
 import { toWorldError, WorldApi } from './world-api';
 import { excerpt, formatTime } from './world-format';
-import { Entity, Kind } from './world-models';
+import { Entity, Kind, Picture } from './world-models';
 import { WorldGate } from './world-gate';
 import { WorldProjectService } from './world-project.service';
+
+const VIEW_KEY = 'entity-list-view';
 
 /** Every word on this screen. */
 const WORDS = {
@@ -32,6 +36,10 @@ const WORDS = {
   colUpdated: 'Updated',
   archivedBadge: 'Archived',
   noBrief: 'No brief yet.',
+  view: 'How to show the list',
+  grid: 'Pictures',
+  list: 'List',
+  menu: (title: string) => `More for ${title}`,
   archive: 'Archive',
   restore: 'Restore',
   changedUnderneath: (label: string) => `That ${label.toLowerCase()} was changed by someone else just now. The list has been reloaded; try again.`,
@@ -39,7 +47,7 @@ const WORDS = {
 
 @Component({
   selector: 'app-entity-list-page',
-  imports: [RouterLink, WorldGate, MatButtonModule, MatCheckboxModule, MatFormFieldModule, MatInputModule],
+  imports: [RouterLink, WorldGate, MatButtonModule, MatCheckboxModule, MatFormFieldModule, MatInputModule, MatMenuModule, Thumb],
   styleUrl: './world-pages.scss',
   templateUrl: './entity-list-page.html',
   styles: `
@@ -50,6 +58,15 @@ const WORDS = {
     .tags { display: flex; gap: 0.35rem; flex-wrap: wrap; margin-top: 0.2rem; }
     .tag { font-size: 0.75rem; padding: 0 0.5rem; border-radius: 999px; border: 1px solid var(--mat-sys-outline-variant); background: transparent; color: inherit; cursor: pointer; }
     .archived-card { opacity: 0.7; }
+    .card-picture { display: block; flex: none; }
+    .card-picture app-thumb { width: 3.5rem; height: 3.5rem; }
+    .view-toggle { display: inline-flex; border: 1px solid var(--mat-sys-outline-variant); border-radius: 8px; overflow: hidden; }
+    .view-toggle button { font: inherit; padding: 0.3rem 0.8rem; border: 0; background: transparent; color: inherit; cursor: pointer; }
+    .view-toggle button[aria-pressed='true'] { background: var(--mat-sys-primary-container); color: var(--mat-sys-on-primary-container); }
+    .cards.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: 0.75rem; }
+    .cards.grid .card { flex-direction: column; align-items: stretch; justify-content: flex-start; padding: 0.6rem; }
+    .cards.grid .card-picture app-thumb { width: 100%; height: auto; aspect-ratio: 1; font-size: 1.6rem; }
+    .cards.grid .card-actions { justify-content: space-between; }
     select { font: inherit; }
   `,
 })
@@ -67,6 +84,9 @@ export class EntityListPage {
     return typeof d === 'string' ? d : '';
   });
 
+  readonly view = signal<'grid' | 'list'>(localStorage.getItem(VIEW_KEY) === 'list' ? 'list' : 'grid');
+  /** The picture of each record that has one, by id. */
+  readonly pictures = signal<Record<string, Picture>>({});
   readonly search = signal('');
   readonly tag = signal('');
   readonly showArchived = signal(false);
@@ -122,6 +142,15 @@ export class EntityListPage {
     this.timer = setTimeout(() => this.debounced.set(text.trim()), 200);
   }
 
+  setView(view: 'grid' | 'list'): void {
+    this.view.set(view);
+    localStorage.setItem(VIEW_KEY, view);
+  }
+
+  pictureOf(e: Entity): Picture | undefined {
+    return this.pictures()[e.id];
+  }
+
   setTag(value: string): void {
     this.tag.set(value);
   }
@@ -134,6 +163,9 @@ export class EntityListPage {
       const everything = await firstValueFrom(this.api.entities(slug, { kind, include_archived: archived }));
       const filtered = q || tag ? await firstValueFrom(this.api.entities(slug, { kind, q, tag, include_archived: archived })) : everything;
       if (id !== this.requestId) return;
+      const pictures = await firstValueFrom(this.api.pictures(slug, kind)).catch(() => ({}) as Record<string, Picture>); // a list without pictures is still a list
+      if (id !== this.requestId) return;
+      this.pictures.set(pictures);
       this.everything.set(everything);
       this.shown.set(filtered);
     } catch (err) {

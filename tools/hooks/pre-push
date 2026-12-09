@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# Refuse a push of a tree that holds text the public repo must not have. Enable with:
+#   git config core.hooksPath tools/hooks
+exec "$(git rev-parse --show-toplevel)/tools/public_check.sh"

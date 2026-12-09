@@ -55,7 +55,11 @@
                 }
 
                 @if (shown()) {
-                  <button mat-stroked-button type="button" (click)="openGenerate()" [disabled]="ed.archived()" data-action="generate-again">{{ w.generateAgain }}</button>
+                  <button mat-stroked-button type="button" (click)="generateAgain()" [disabled]="ed.archived()" data-action="generate-again">{{ w.generateAgain }}</button>
+                }
+
+                @if (approvalNow(); as line) {
+                  <p class="status approval" data-testid="approval-line" [attr.data-state]="data()?.approvals()[slot()]?.state">{{ line }}</p>
                 }
 
                 @if (status(); as st) {
@@ -70,16 +74,25 @@
               </section>
 
               @if (generating() && generator(); as g) {
-                <app-profile-generate [data]="g" [kind]="k.id" [entityId]="entity.id" [title]="entity.title" [brief]="k.brief_field ? entity.data[k.brief_field] : null" [chosenSlots]="chosenSlots()" (closed)="generating.set(false)" />
+                <app-profile-generate [data]="g" [kind]="k.id" [entityId]="entity.id" [title]="entity.title" [brief]="k.brief_field ? entity.data[k.brief_field] : null" [chosenSlots]="chosenSlots()" [recipe]="recipe()" (closed)="generating.set(false)" />
               }
 
               @if (k.parameters; as model) {
                 <app-parametric-panel [slug]="world.slug()!" [kind]="k.id" [model]="model" [entity]="entity" (changed)="reloadAfterParameters(entity.id, $event.fields)" />
               }
 
+              @for (j of waiting(); track j.job.id) {
+                <section class="panel" data-panel="waiting-tonight" [attr.data-job]="j.job.id">
+                  <p><strong>{{ w.waitingTonight }}.</strong> {{ j.runs?.[0]?.log_tail }}
+                    <button mat-button type="button" (click)="cancelWaiting(j.job.id)" data-action="cancel-waiting-job">{{ w.cancelWaiting }}</button></p>
+                </section>
+              }
+
               <section class="panel" data-panel="candidates">
                 <h3>{{ w.candidatesTitle }} <span class="for-slot">{{ label(slot()) }}</span></h3>
-                <p class="hint">{{ w.candidatesHelp }}</p>
+                <p class="hint">{{ w.candidatesHelp }}
+                  @if (candidates().length > 1) { <a [routerLink]="['/world', k.id, entity.id, 'compare']" data-action="compare-candidates">{{ w.compare }}</a> }
+                </p>
                 @if (data()?.error(); as message) {
                   <p class="error" role="alert">{{ message }}</p>
                 }
@@ -91,8 +104,10 @@
                       <button type="button" class="cand" [class.is-current]="isCurrent(c)" [class.is-preview]="isPreview(c)" [attr.data-candidate]="c.candidate" [attr.aria-label]="w.candidate(name(c.candidate), isCurrent(c))" [attr.aria-pressed]="isPreview(c)" (click)="look(c)">
                         @if (c.kind === 'image') {
                           <img [src]="thumb(c)" alt="" loading="lazy" />
+                        } @else if (c.kind === 'model') {
+                          <app-thumb [src]="thumb(c)" type="model" [name]="name(c.candidate)" style="width: 100%; height: 100%; border-radius: 0" data-testid="model-still" />
                         } @else {
-                          <span class="cand-file">3D</span>
+                          <span class="cand-file">{{ name(c.candidate) }}</span>
                         }
                         @if (isCurrent(c)) {
                           <span class="tag">{{ w.current }}</span>

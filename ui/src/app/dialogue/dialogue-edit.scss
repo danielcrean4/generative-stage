@@ -1,0 +1,189 @@
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 0.4rem 0;
+  background: var(--mat-sys-surface);
+  box-shadow: 0 -2.5rem 0 var(--mat-sys-surface); /* covers the page padding above, so nothing shows over the bar */
+
+  .state {
+    flex: 1 1 auto;
+    color: var(--mat-sys-on-surface-variant);
+    font-size: 0.85rem;
+  }
+}
+
+.act {
+  font: inherit;
+  font-size: 0.85rem;
+  padding: 0.3rem 0.8rem;
+  border-radius: 1rem;
+  border: 1px solid var(--mat-sys-outline);
+  background: transparent;
+  color: var(--mat-sys-on-surface);
+  cursor: pointer;
+  text-decoration: none;
+
+  &:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+  &.primary {
+    background: var(--mat-sys-primary);
+    border-color: var(--mat-sys-primary);
+    color: var(--mat-sys-on-primary);
+  }
+  &.add {
+    align-self: flex-start;
+    margin-left: 4.1rem;
+    border-style: dashed;
+  }
+  &.add.right {
+    align-self: flex-end;
+    margin-left: 0;
+    margin-right: 4.1rem;
+  }
+}
+
+.notice {
+  margin: 0;
+  color: var(--mat-sys-tertiary);
+}
+
+.copy-mark {
+  margin-left: 0.35rem;
+  opacity: 0.7;
+}
+
+.tools {
+  display: inline-flex;
+  gap: 0.15rem;
+  margin-left: auto;
+  align-self: center;
+}
+
+.mini {
+  width: 1.7rem;
+  height: 1.7rem;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 0.4rem;
+  background: transparent;
+  color: var(--mat-sys-on-surface);
+  font: inherit;
+  cursor: pointer;
+}
+
+.row.editing {
+  align-items: flex-start;
+}
+
+.bubble.edit {
+  flex: 1 1 auto;
+  max-width: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+
+  textarea,
+  .reply-input,
+  select {
+    font: inherit;
+    color: inherit;
+    background: var(--mat-sys-surface);
+    border: 1px solid var(--mat-sys-outline-variant);
+    border-radius: 0.4rem;
+    padding: 0.35rem 0.5rem;
+  }
+  textarea {
+    resize: vertical;
+    width: 100%;
+    box-sizing: border-box;
+  }
+  .who-pick {
+    align-self: flex-start;
+    font-size: 0.75rem;
+  }
+  &.narration-edit textarea {
+    font-style: italic;
+  }
+}
+
+.reply-input {
+  width: 100%;
+  box-sizing: border-box;
+  font: inherit;
+  font-weight: 500;
+  color: var(--mat-sys-on-surface);
+  background: var(--mat-sys-surface);
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 0.4rem;
+  padding: 0.35rem 0.5rem;
+}
+
+.goes select {
+  font: inherit;
+  font-size: 0.8rem;
+  margin-left: 0.25rem;
+  max-width: 14rem;
+}
+
+.add-block {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.name-input {
+  font: inherit;
+  padding: 0.3rem 0.6rem;
+  border: 1px solid var(--mat-sys-outline);
+  border-radius: 0.5rem;
+  background: var(--mat-sys-surface);
+  color: var(--mat-sys-on-surface);
+}
+
+.diff-panel {
+  scroll-margin-top: 3.5rem;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 0.75rem;
+  padding: 0.75rem 1rem;
+  background: var(--mat-sys-surface-container-lowest);
+
+  h4 {
+    margin: 0 0 0.5rem;
+  }
+}
+
+.diff {
+  margin: 0;
+  max-height: 22rem;
+  overflow: auto;
+  font-size: 0.78rem;
+  line-height: 1.4;
+
+  .dl {
+    display: block;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    &.add {
+      background: color-mix(in srgb, #2e7d32 30%, transparent);
+    }
+    &.del {
+      background: color-mix(in srgb, #c62828 30%, transparent);
+    }
+    &.hunk {
+      color: var(--mat-sys-on-surface-variant);
+    }
+  }
+}
+
+.diff-actions {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}

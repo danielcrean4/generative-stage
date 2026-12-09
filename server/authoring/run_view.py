@@ -480,6 +480,28 @@ def candidate_verdict(runs_root: Path, run_id: str, candidate: str) -> str | Non
     return None
 
 
+def candidate_reason(runs_root: Path, run_id: str, candidate: str) -> str | None:
+    """The main reason a candidate did not simply pass: the first reason its stage's worst report gives, in words.
+    None when it passed, the stage left no report, or the report gives no reason."""
+    parts = candidate.split("/")
+    if len(parts) < 4 or parts[0] != "attempts":
+        return None
+    try:
+        attempt = _attempt_dir(runs_root, run_id, parts[1])
+        stage = _inside(attempt / _id(parts[2], "stage"), attempt)
+        gates = [_gate(stage, n, "") for n in GATE_FILES if (stage / n).is_file()]
+    except (NotFound, BadData):
+        return None
+    for worst in ("fail", "review"):
+        for gate in gates:
+            if gate_outcome(gate) == worst:
+                reasons = gate["reasons"] if isinstance(gate["reasons"], list) else []
+                for reason in reasons:
+                    if isinstance(reason, str) and reason.strip():
+                        return reason.strip()
+    return None
+
+
 def gate_outcome(gate: dict[str, Any]) -> str | None:
     if gate["verdict"] in ("pass", "review", "fail"):
         return str(gate["verdict"])
@@ -514,3 +536,19 @@ def find_root_file(runs_root: Path, run_id: str, name: str) -> ServedFile:
     if len(parts) != 1 or name == POINTER_FILE:
         raise NotFound("no such file")
     return _served(_inside(run / name, run), name)
+
+
+def run_picture(runs_root: Path, run_id: str) -> ServedFile:
+    """A picture standing for a run: the first image of its latest attempt's last stage that has one, else an
+    image kept at the run root. NotFound when the run has none (the list then shows initials)."""
+    run = _run_dir(runs_root, run_id)
+    latest = _latest_attempt_id(run)
+    if latest is not None:
+        for stage in reversed(get_attempt(runs_root, run_id, latest)["stages"]):
+            for entry in stage["files"]:
+                if (entry["media_type"] or "").startswith("image/"):
+                    return find_file(runs_root, run_id, latest, stage["stage"], entry["name"])
+    for entry in get_run(runs_root, run_id)["root_files"]:
+        if (entry["media_type"] or "").startswith("image/"):
+            return find_root_file(runs_root, run_id, entry["name"])
+    raise NotFound("this run has no picture")

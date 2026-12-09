@@ -1,0 +1,104 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Scene",
+  "description": "Models set beside each other: each piece is an entity's 3D file (the chosen one, or a candidate) with where it stands.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "name",
+    "pieces"
+  ],
+  "properties": {
+    "name": {
+      "type": "string",
+      "title": "Name",
+      "minLength": 1,
+      "maxLength": 160
+    },
+    "brief": {
+      "type": "string",
+      "title": "Brief",
+      "maxLength": 2000
+    },
+    "pieces": {
+      "type": "array",
+      "title": "Pieces",
+      "maxItems": 200,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "entity",
+          "slot",
+          "position",
+          "rotation",
+          "scale"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "entity": {
+            "type": "string",
+            "description": "The id of the entity whose 3D file this is.",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "slot": {
+            "type": "string",
+            "description": "'chosen' follows the entity's chosen 3D file; 'candidate:<run>/<file>' pins one candidate.",
+            "pattern": "^(chosen|candidate:[^/]+/.+)$",
+            "maxLength": 300
+          },
+          "position": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "minimum": -10000,
+              "maximum": 10000
+            },
+            "minItems": 3,
+            "maxItems": 3,
+            "description": "Metres: x, y (up), z."
+          },
+          "rotation": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "minimum": -360,
+              "maximum": 360
+            },
+            "minItems": 3,
+            "maxItems": 3,
+            "description": "Degrees about x, y, z."
+          },
+          "scale": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "minimum": 0.001,
+              "maximum": 1000
+            },
+            "minItems": 3,
+            "maxItems": 3,
+            "description": "Per axis."
+          }
+        }
+      }
+    },
+    "tags": {
+      "type": "array",
+      "title": "Tags",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 60
+      },
+      "uniqueItems": true,
+      "maxItems": 50
+    }
+  }
+}

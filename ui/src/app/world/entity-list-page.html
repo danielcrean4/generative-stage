@@ -30,6 +30,10 @@
             </select>
           </mat-form-field>
         }
+        <div class="view-toggle" role="group" [attr.aria-label]="w.view">
+          <button type="button" [attr.aria-pressed]="view() === 'grid'" data-view="grid" (click)="setView('grid')">{{ w.grid }}</button>
+          <button type="button" [attr.aria-pressed]="view() === 'list'" data-view="list" (click)="setView('list')">{{ w.list }}</button>
+        </div>
         <mat-checkbox [checked]="showArchived()" (change)="showArchived.set($event.checked)">{{ w.archivedToggle }}</mat-checkbox>
       </div>
 
@@ -50,9 +54,12 @@
       } @else if (shown()!.length === 0) {
         <p class="muted" data-testid="no-match">{{ w.noMatch }}</p>
       } @else {
-        <ul class="cards" [attr.aria-label]="k.plural_label">
+        <ul class="cards" [class.grid]="view() === 'grid'" [attr.aria-label]="k.plural_label" [attr.data-view]="view()">
           @for (e of shown(); track e.id) {
             <li class="card" [class.archived-card]="e.archived" [attr.data-entity]="e.id">
+              <a class="card-picture" [routerLink]="['/world', e.kind, e.id]" tabindex="-1" aria-hidden="true">
+                <app-thumb [src]="pictureOf(e)?.url ?? null" [type]="pictureOf(e)?.type ?? null" [name]="e.title" />
+              </a>
               <div class="card-main">
                 <a class="row-title" [routerLink]="['/world', e.kind, e.id]">{{ e.title }}</a>
                 <p class="excerpt">{{ brief(e) || w.noBrief }}</p>
@@ -69,7 +76,10 @@
                   <span class="badge">{{ w.archivedBadge }}</span>
                 }
                 <span class="muted">{{ w.colUpdated }} {{ when(e) }}</span>
-                <button mat-button (click)="toggleArchive(e)">{{ e.archived ? w.restore : w.archive }}</button>
+                <button mat-icon-button type="button" [matMenuTriggerFor]="menu" [attr.aria-label]="w.menu(e.title)" data-action="record-menu">⋯</button>
+                <mat-menu #menu="matMenu">
+                  <button mat-menu-item type="button" (click)="toggleArchive(e)">{{ e.archived ? w.restore : w.archive }}</button>
+                </mat-menu>
               </div>
             </li>
           }

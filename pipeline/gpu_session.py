@@ -89,13 +89,15 @@ def foreign_gpu_jobs() -> list[str]:
 
 @contextlib.contextmanager
 def gpu_lock(log, max_wait_s=1800):
-    """The shared GPU lock (gpu_lock.py), plus a wait while another program's model runs."""
+    """The shared GPU lock (gpu_lock.py), plus a wait while another program's model runs or the machine's busy
+    folder (gpu_busy_dir) names a live process."""
     def foreign_reason():
         jobs = foreign_gpu_jobs()
         return f"foreign job {jobs[0]}" if jobs else None
     try:
         with gpu_lock_module.held(gpu_lock_module.default_lock_path(), "pipeline", max_wait_s, log,
-                                  poll_s=LOCK_POLL_S, wait_while=foreign_reason):
+                                  poll_s=LOCK_POLL_S, wait_while=foreign_reason,
+                                  busy_dir=gpu_lock_module.default_busy_dir()):
             yield
     except gpu_lock_module.LockError as error:
         raise StepFailed(str(error)) from error

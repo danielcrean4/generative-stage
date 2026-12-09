@@ -2,7 +2,8 @@ import { Component, OnDestroy, computed, effect, inject, signal, untracked } fro
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { combineLatest, map } from 'rxjs';
+import { combineLatest, firstValueFrom, map } from 'rxjs';
+import { approvalWords } from '../inbox/inbox-model';
 import { EntityEditor } from './entity-editor';
 import { GenerateData } from './generate-data';
 import { ParametricPanel } from './parametric-panel';
@@ -29,10 +30,11 @@ import {
 import { ProfileNote } from './profile-note';
 import { ProfileRelated } from './profile-related';
 import { ProfileStream } from './profile-stream';
+import { Thumb } from '../pictures/thumb';
 import { ModelViewer } from '../viewer/model-viewer';
 import { WorldApi } from './world-api';
 import { WorldGate } from './world-gate';
-import { Kind } from './world-models';
+import { ChosenRecipe, Kind } from './world-models';
 import { WorldProjectService } from './world-project.service';
 
 /** Every word on this screen. */
@@ -69,6 +71,9 @@ const WORDS = {
   noCandidates: 'No candidates for this version yet.',
   generate: 'Generate',
   generateAgain: 'Generate again',
+  compare: 'Compare side by side',
+  waitingTonight: 'Waiting for tonight',
+  cancelWaiting: 'Cancel',
   current: 'chosen',
   verdict: (v: string) => `Gate verdict: ${v}`,
   candidate: (name: string, current: boolean) => `${name}${current ? ', chosen' : ''}`,
@@ -81,7 +86,7 @@ const WORDS = {
  */
 @Component({
   selector: 'app-profile-page',
-  imports: [RouterLink, WorldGate, MatButtonModule, ProfileFields, ProfileFeeds, ProfileStream, ProfileRelated, ProfileComposer, ProfileNote, ModelViewer, ProfileGenerate, ParametricPanel],
+  imports: [RouterLink, WorldGate, MatButtonModule, ProfileFields, ProfileFeeds, ProfileStream, ProfileRelated, ProfileComposer, ProfileNote, ModelViewer, Thumb, ProfileGenerate, ParametricPanel],
   templateUrl: './profile-page.html',
   styleUrl: './profile-page.scss',
 })
@@ -101,7 +106,22 @@ export class ProfilePage implements OnDestroy {
   readonly notes = signal<NotesData | null>(null);
   readonly generator = signal<GenerateData | null>(null);
   /** Whether the Generate panel is open. */
+  /** The recipe a Generate again opened the panel with. */
+  readonly recipe = signal<ChosenRecipe | null>(null);
   readonly generating = signal(false);
+  /** Runs held for the night window: the record says so, and each can be cancelled. */
+  readonly waiting = computed(() => (this.data()?.jobs() ?? []).filter((j) => j.runs?.[0]?.status === 'waiting'));
+
+  async cancelWaiting(jobId: string): Promise<void> {
+    const slug = this.world.slug();
+    if (!slug) return;
+    try {
+      await firstValueFrom(this.api.cancelJob(slug, jobId));
+    } catch {
+      // Already started or gone: the list below says where it stands.
+    }
+    await this.data()?.loadAll();
+  }
 
   readonly slot = signal('main');
   /** A candidate being looked at before it is chosen. */
@@ -137,7 +157,10 @@ export class ProfilePage implements OnDestroy {
         this.generator.set(new GenerateData(this.api, slug, id, kind.id, () => void data.loadAll()));
         void notes.load();
         void editor.load(id);
-        void data.loadAll();
+        void data.loadAll().then(() => {
+          const run = this.route.snapshot.queryParamMap.get('again');
+          if (run) void this.generateAgain(run);
+        });
       });
     });
     // A saved field makes a new revision: read the list again so the history shows it.
@@ -160,7 +183,26 @@ export class ProfilePage implements OnDestroy {
     this.generator()?.stop();
   }
 
-  openGenerate(): void {
+  /** Generate again: read the recipe behind the chosen file, then open the panel with it filled in. */
+  async generateAgain(run: string | null = null): Promise<void> {
+    const slug = this.world.slug();
+    const id = this.params().id;
+    this.recipe.set(null);
+    if (slug && id) {
+      try {
+        const chosen = await firstValueFrom(this.api.chosenRecipe(slug, id, this.slot()));
+        // Opened from an Inbox row: that run's recipe leads, the chosen file's and the others follow.
+        const named = run ? await firstValueFrom(this.api.runRecipe(slug, id, run)) : null;
+        this.recipe.set(named ? { recipe: named, others: [chosen.recipe, ...chosen.others].filter((r) => r.run_id !== named.run_id) } : chosen);
+      } catch {
+        // No recipe to read: the panel opens as it would for a first Generate.
+      }
+    }
+    this.openGenerate(true);
+  }
+
+  openGenerate(again = false): void {
+    if (!again) this.recipe.set(null);
     this.generating.set(true);
     const generator = this.generator();
     if (generator && !generator.loaded()) void generator.load();
@@ -169,6 +211,12 @@ export class ProfilePage implements OnDestroy {
   readonly slots = computed(() => slotsOf(this.data()?.chosen() ?? {}));
   /** The slots that have a chosen version: a run can start from the picture in one of them. */
   readonly chosenSlots = computed(() => Object.keys(this.data()?.chosen() ?? {}));
+  /** The approval line under the chosen file: who approved it and whether it is in the game. */
+  readonly approvalNow = computed(() => {
+    const a = this.data()?.approvals()[this.slot()];
+    if (!a || !this.chosenNow()) return null;
+    return a.problem ? `${approvalWords(a)}. ${a.message ?? ''}` : approvalWords(a);
+  });
   readonly chosenNow = computed(() => this.data()?.chosen()[this.slot()] ?? null);
 
   private labelOf(): (key: string) => string {

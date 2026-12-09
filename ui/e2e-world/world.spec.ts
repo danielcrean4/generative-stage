@@ -72,12 +72,13 @@ test('build a small world through the app', async ({ page, request }) => {
       await expect(page.locator('app-left-nav')).toContainText(label);
     }
     // The kinds are grouped by family, in family order; the script kind carries its form.
-    await expect(page.locator('app-left-nav [data-family]')).toHaveCount(4);
+    await expect(page.locator('app-left-nav [data-family]')).toHaveCount(5);
     expect(await page.locator('app-left-nav [data-family]').evaluateAll((els) => els.map((e) => e.getAttribute('data-family')))).toEqual([
       'prop',
       'character',
       'setting',
       'script',
+      'stage',
     ]);
     await expect(page.locator('a[data-kind="script"] .form-badge')).toHaveText('linear');
     await expect(page.locator('[data-nav="story"]')).toContainText('Story graph');
@@ -232,7 +233,8 @@ test('build a small world through the app', async ({ page, request }) => {
     const row = page.locator(`[data-entity="${key}"]`);
     await expect(row).toContainText('Archived');
     await shot(page, '13-list-archived');
-    await row.getByRole('button', { name: 'Restore' }).click();
+    await row.locator('[data-action="record-menu"]').click();
+    await page.getByRole('menuitem', { name: 'Restore' }).click();
     await expect(row).not.toContainText('Archived');
     await expect(page.locator('a[data-kind="prop"] .count')).toHaveText('1');
 

@@ -93,6 +93,33 @@ def default_lock_path(environ=None, home=None) -> Path:
         raise LockError(str(error)) from error
 
 
+def default_busy_dir(environ=None, home=None):
+    """The machine's busy folder: the machine setting gpu_busy_dir, else `busy` beside the GPU lock file."""
+    try:
+        raw, _ = machine.load(environ, home)
+        if "gpu_busy_dir" in raw:
+            return machine.path("gpu_busy_dir", environ, home)
+    except machine.MachineError as error:
+        raise LockError(str(error)) from error
+    return default_lock_path(environ, home).parent / "busy"
+
+
+def busy_reason(busy_dir, alive=None):
+    """Why to wait for another program, from BUSY_DIR: a file named by the pid of a live process (its text says what
+    it runs). Files whose name is not a pid, or whose pid has no process (left by a crash), are ignored. None: free."""
+    alive = alive or pid_alive
+    if busy_dir is None or not Path(busy_dir).is_dir():
+        return None
+    for marker in sorted(Path(busy_dir).iterdir()):
+        if marker.name.isdigit() and alive(int(marker.name)):
+            try:
+                what = marker.read_text(encoding="utf-8", errors="replace").strip()[:120]
+            except OSError:
+                what = ""
+            return f"another program needs the memory: pid {marker.name} in {busy_dir}" + (f" ({what})" if what else "")
+    return None
+
+
 # ---------------------------------------------------------------- process identity
 
 def process_start_time(pid: int):
@@ -262,10 +289,16 @@ def _sigterm_releases():
 
 @contextlib.contextmanager
 def held(path, owner_label, timeout_s, log=print, *, poll_s=POLL_S, start_time_of=process_start_time,
-         alive=pid_alive, wait_while=None):
+         alive=pid_alive, wait_while=None, busy_dir=None):
     """Hold the lock at `path` for the block. Waits up to timeout_s (0 = one try), then raises
     LockTimeout naming the owner. `wait_while`, if given, is called before each try and again
-    after we win; a non-empty text it returns is a reason to wait (we release and keep waiting)."""
+    after we win; a non-empty text it returns is a reason to wait (we release and keep waiting).
+    `busy_dir` (default_busy_dir()) is a reason to wait the same way while it names a live process."""
+    if busy_dir is not None:
+        given = wait_while
+
+        def wait_while():
+            return busy_reason(busy_dir, alive) or (given() if given is not None else None)
     deadline = time.monotonic() + timeout_s
     next_log = 0.0
     with _sigterm_releases():
@@ -305,7 +338,8 @@ def _run(args) -> int:
         return 2
     label = args.label or " ".join(command)[:200]
     path = Path(args.path) if args.path else default_lock_path()
-    with held(path, label, args.timeout, lambda m: print(m, file=sys.stderr, flush=True)):
+    with held(path, label, args.timeout, lambda m: print(m, file=sys.stderr, flush=True),
+              busy_dir=None if args.path else default_busy_dir()):
         child = subprocess.Popen(command)
 
         def forward(signum, frame):

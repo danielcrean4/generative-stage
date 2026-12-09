@@ -6,12 +6,13 @@ import { RouterOutlet } from '@angular/router';
 import { map } from 'rxjs';
 import { MatSidenavModule } from '@angular/material/sidenav';
 import { MatToolbarModule } from '@angular/material/toolbar';
+import { GameLine } from './game/game-line';
 import { LeftNav } from './components/left-nav/left-nav';
 import { TopNav } from './components/top-nav/top-nav';
 import { WorldProjectService } from './world/world-project.service';
 
 @Component({
-  imports: [RouterOutlet, LeftNav, TopNav, MatButtonModule, MatSidenavModule, MatToolbarModule],
+  imports: [RouterOutlet, GameLine, LeftNav, TopNav, MatButtonModule, MatSidenavModule, MatToolbarModule],
   selector: 'app-root',
   styleUrl: './app.scss',
   templateUrl: './app.html',

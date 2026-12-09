@@ -34,6 +34,8 @@ export interface ViewerEngine {
   seek(seconds: number): void;
   setSpeed(factor: number): void;
   setLoop(on: boolean): void;
+  /** A still of the model as loaded, `size` pixels square, as a PNG data URL. */
+  snapshot(size: number): string;
   onPlayback(listener: (state: PlaybackState) => void): void;
   dispose(): void;
 }

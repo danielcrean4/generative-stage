@@ -1,0 +1,12 @@
+[
+  {
+    "id": "nora_finch",
+    "name": "Nora Finch",
+    "dialogue": "res://data/dialogue/mara.json"
+  },
+  {
+    "id": "no_face",
+    "name": "Old Sign",
+    "dialogue": "res://data/dialogue/sign.json"
+  }
+]

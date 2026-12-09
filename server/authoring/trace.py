@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from authoring import run_view
+from authoring.regenerate import error_words
 from core.errors import NotFound
 from export.provenance import identity
 
@@ -185,7 +186,7 @@ def _stage(
         else "completed"
         if entry
         else None,
-        "error": "; ".join(str(r) for r in failed) if failed else None,
+        "error": error_words("; ".join(str(r) for r in failed)) if failed else None,
         "reused": bool(entry.get("reused")),
         "reused_from": entry.get("reused_from"),
         "seconds": seconds if isinstance(seconds, int | float) else None,
@@ -251,7 +252,9 @@ def _settle(stages: list[dict[str, Any]], doc: Mapping[str, Any] | None) -> None
         else:
             stage["status"] = "errored" if crashed else "completed"
             if crashed:
-                stage["error"] = str((doc or {}).get("error") or "the attempt stopped here")
+                stage["error"] = error_words(
+                    str((doc or {}).get("error") or "the attempt stopped here")
+                )
     clock = _parse((doc or {}).get("started_utc"))
     if clock is None:
         return
@@ -299,7 +302,7 @@ def build_trace(
             for a in run["attempts"]
         ],
         "status": view["status"],
-        "error": view["error"],
+        "error": error_words(view["error"]),
         "problem": view["problem"],
         "started": view["started"],
         "finished": view["finished"],

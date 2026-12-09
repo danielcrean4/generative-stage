@@ -211,6 +211,31 @@ class GpuLockTests(unittest.TestCase):
         self.assertTrue(self.lock.is_dir())
 
     @case
+    def test_a_live_pid_in_the_busy_folder_holds_the_lock_back_until_its_file_goes(self):
+        busy = self.dir / "busy"
+        busy.mkdir()
+        game = self.spawn("sleep", "30")
+        (busy / str(game.pid)).write_text("game test run\n")
+        with self.assertRaises(gl.LockTimeout) as caught:
+            with gl.held(self.lock, "x", 0.2, log=lambda m: None, poll_s=0.05, busy_dir=busy):
+                pass
+        self.assertIn(f"pid {game.pid}", str(caught.exception))
+        self.assertFalse(self.lock.exists())
+        threading.Timer(0.3, (busy / str(game.pid)).unlink).start()
+        began = time.monotonic()
+        with gl.held(self.lock, "x", 5, log=lambda m: None, poll_s=0.05, busy_dir=busy):
+            self.assertGreaterEqual(time.monotonic() - began, 0.25)
+
+    @case
+    def test_a_dead_pid_or_a_stray_file_in_the_busy_folder_does_not_hold_the_lock(self):
+        busy = self.dir / "busy"
+        busy.mkdir()
+        (busy / str(dead_pid())).write_text("left by a crash\n")
+        (busy / "notes.txt").write_text("not a pid\n")
+        with gl.held(self.lock, "x", 0, log=lambda m: None, busy_dir=busy):
+            self.assertTrue(self.lock.is_file())
+
+    @case
     def test_run_releases_on_sigterm_and_stops_its_child(self):
         wrapper = self.spawn(sys.executable, str(TOOLS / "gpu_lock.py"), "run", "--path", str(self.lock),
                              "--timeout", "5", "--", "sleep", "30")

@@ -35,6 +35,8 @@ def test_create_makes_a_folder_with_kinds_and_a_store(workspace: Workspace, tmp_
         "character",
         "prop",
         "script",
+        "conversation",
+        "scene",
     ]
 
 

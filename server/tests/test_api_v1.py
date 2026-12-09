@@ -135,12 +135,21 @@ def test_projects_create_list_open_remove(api: Api, project: str) -> None:
 
 def test_kinds_and_link_types(api: Api, project: str) -> None:
     kinds = api.ok("GET", f"{project}/kinds")["kinds"]
-    assert [k["id"] for k in kinds] == ["setting", "character", "prop", "script"]
+    assert [k["id"] for k in kinds] == [
+        "setting",
+        "character",
+        "prop",
+        "script",
+        "conversation",
+        "scene",
+    ]
     assert [(k["family"], k["form"]) for k in kinds] == [
         ("setting", None),
         ("character", None),
         ("prop", None),
         ("script", "linear"),
+        ("script", "branching"),
+        ("stage", None),
     ]
     prop = api.ok("GET", f"{project}/kinds/prop")
     assert prop["title_field"] == "name" and prop["schema"]["properties"]["brief"]
@@ -618,3 +627,33 @@ def test_a_runs_trace_and_the_project_statistics(api: Api, project: str) -> None
     assert figures["assets"]["entities"] == 1 and figures["assets"]["chosen_slots"] == 1
     assert {s["stage"] for s in figures["by_stage"]} == {"concept", "tidy", "shape"}
     api.fails("POST", f"{project}/statistics", {}, 405, "method_not_allowed")
+
+
+def test_a_scene_keeps_its_pieces_and_refuses_a_bad_transform(api: Api, project: str) -> None:
+    url = f"{project}/entities"
+    piece = {
+        "id": "p1",
+        "entity": "e-1",
+        "slot": "chosen",
+        "position": [0, 0, 0],
+        "rotation": [0, 90, 0],
+        "scale": [1, 1, 1],
+    }
+    made = api.ok("POST", url, {"kind": "scene", "data": {"name": "Yard", "pieces": [piece]}}, 201)
+    assert made["data"]["pieces"] == [piece]
+    api.fails(
+        "POST",
+        url,
+        {"kind": "scene", "data": {"name": "Bad", "pieces": [{**piece, "scale": [0, 1, 1]}]}},
+        422,
+        "invalid_entity",
+        "/data/pieces/0/scale/0",
+    )
+    api.fails(
+        "POST",
+        url,
+        {"kind": "scene", "data": {"name": "Bad", "pieces": [{**piece, "slot": "other"}]}},
+        422,
+        "invalid_entity",
+        "/data/pieces/0/slot",
+    )

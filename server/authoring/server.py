@@ -9,13 +9,15 @@ when it runs if the forge is not there, and says which setting to fix.
 
 import argparse
 import json
+import logging
 import sys
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, cast
 from urllib.parse import urlparse
 
-from authoring import api_v1
+from authoring import api_v1, logs
 from authoring.job_store import FILE_NAME as JOBS_FILE
 from authoring.job_store import JobStore
 from authoring.jobs import Dispatcher
@@ -25,11 +27,17 @@ from authoring.run_view import run_exists
 from core.registry import RegistryFile
 from core.workspace import Workspace
 
+log = logging.getLogger("authoring.server")  # not __name__: the file also runs as __main__
+
 
 class ApiServer(ThreadingHTTPServer):
     """A page opens a dozen requests at once; the default queue of 5 resets some of them."""
 
     request_queue_size = 128
+
+    def handle_error(self, request: Any, client_address: Any) -> None:
+        """A request that broke the connection or the handler: its stack goes to the log file."""
+        log.error("request from %s failed", client_address[0], exc_info=sys.exc_info())
 
 
 def handler(
@@ -73,13 +81,23 @@ def handler(
         def do_DELETE(self) -> None:
             self.dispatch("DELETE")
 
+        def log_message(self, format: str, *args: Any) -> None:
+            pass  # dispatch logs each request with its status and time
+
         def dispatch(self, method: str) -> None:
-            if not api_v1.is_v1(urlparse(self.path).path):
-                self.send(*api_v1.error(404, "route_not_found", "no such route"))
-                return
-            port = cast(ThreadingHTTPServer, self.server).server_port
-            self.send(
-                *api_v1.handle(services, method, self.path, self.headers, self.rfile.read, port)
+            started = time.monotonic()
+            path = urlparse(self.path).path
+            if not api_v1.is_v1(path):
+                status, data = api_v1.error(404, "route_not_found", "no such route")
+            else:
+                port = cast(ThreadingHTTPServer, self.server).server_port
+                status, data = api_v1.handle(
+                    services, method, self.path, self.headers, self.rfile.read, port
+                )
+            self.send(status, data)
+            level = logging.DEBUG if method == "GET" and status < 400 else logging.INFO
+            log.log(
+                level, "%s %s %d %dms", method, path, status, (time.monotonic() - started) * 1000
             )
 
     return Handler
@@ -99,22 +117,27 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Serve the world-model API on 127.0.0.1")
     parser.add_argument("--port", type=int, default=8780)
     args = parser.parse_args()
+    logs.setup("studio")
     try:
         config = load_machine_config()
     except ConfigError as error:
         raise SystemExit(str(error)) from error
     for note in config.notes:
-        print(note, file=sys.stderr, flush=True)
+        log.warning("%s", note)
     runs_root = config.runs_root
     world = Workspace(
         RegistryFile(config.registry_file), run_exists=lambda run_id: run_exists(runs_root, run_id)
     )
     orphaned = fail_orphaned_runs(world)
     if orphaned:
+        log.warning("marked %d orphaned run(s) from a previous server as failed", orphaned)
         print(f"Marked {orphaned} orphaned run(s) from a previous server as failed", flush=True)
     dispatcher = Dispatcher(config)
     dispatcher.start()
     server = ApiServer(("127.0.0.1", args.port), handler(config, world, dispatcher))
+    log.info(
+        "serving http://127.0.0.1:%d/api/v1; registry %s", server.server_port, config.registry_file
+    )
     print(f"Serving http://127.0.0.1:{server.server_port}/api/v1", flush=True)
     try:
         server.serve_forever()
@@ -122,6 +145,7 @@ def main() -> None:
         pass
     finally:
         server.server_close()
+        log.info("stopped")
 
 
 if __name__ == "__main__":

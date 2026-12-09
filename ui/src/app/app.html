@@ -5,6 +5,7 @@
     }
     <app-top-nav></app-top-nav>
   </mat-toolbar>
+  <app-game-line></app-game-line>
 
   <mat-sidenav-container class="shell-body">
     <mat-sidenav [mode]="narrow() ? 'over' : 'side'" [opened]="!narrow() || menuOpen()" [disableClose]="!narrow()" (closedStart)="menuOpen.set(false)" (click)="narrow() && menuOpen.set(false)" class="sidenav">

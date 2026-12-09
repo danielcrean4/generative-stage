@@ -39,6 +39,11 @@ def test_default_file_location_is_read(tmp_path: Path) -> None:
     assert config.source.endswith(".config/generative-stage/server.json")
 
 
+def test_the_results_feed_is_optional_and_a_path(tmp_path: Path) -> None:
+    assert load(tmp_path, {}).results_feed is None
+    assert load(tmp_path, {"results_feed": "feed"}).results_feed == tmp_path / "feed"
+
+
 def test_env_names_the_file_and_overrides_defaults(tmp_path: Path) -> None:
     config = load(tmp_path, {"data_dir": "/data/studio"})
     assert config.runs_root == Path("/data/studio/asset-runs")  # follows data_dir

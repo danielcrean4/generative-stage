@@ -71,7 +71,7 @@ class NoMachinePathsInTheSourceTests(unittest.TestCase):
     """The pipeline's own code names no computer: no home-folder paths, no checkout of someone's models."""
 
     def test_no_hard_coded_machine_paths(self):
-        pattern = re.compile(r"Developer/|spikes|/Users/|Path\.home\(\) */ *['\"]")
+        pattern = re.compile(r"Developer/|spikes|/Use[r]s/|Path\.home\(\) */ *['\"]")
         found = []
         for source in sorted(PIPELINE.glob("*.py")) + sorted((PIPELINE.parent / "adapters").rglob("*.py")):
             for number, line in enumerate(source.read_text().splitlines(), 1):

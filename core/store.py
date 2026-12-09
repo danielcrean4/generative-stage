@@ -77,10 +77,15 @@ def _revision(row: sqlite3.Row) -> dict[str, Any]:
     }
 
 
+_PREPARED: set[Path] = set()  # stores this process has already set up and checked
+
+
 class WorldStore:
     def __init__(self, path: Path) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
         self.path = path
+        if path in _PREPARED and path.exists():
+            return  # every request opens the store; only the first one needs the write lock to set it up
         with self._connect() as db:
             db.execute("PRAGMA journal_mode=WAL")
             db.executescript(SCHEMA)
@@ -90,6 +95,7 @@ class WorldStore:
                 db.execute("INSERT INTO meta VALUES('format', ?)", (FORMAT,))
             elif row["value"] != FORMAT:
                 raise BadProjectFiles(f"{path}: store format {row['value']!r}, expected {FORMAT!r}")
+        _PREPARED.add(path)
 
     @contextmanager
     def _connect(self) -> Iterator[sqlite3.Connection]:

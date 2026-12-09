@@ -4,6 +4,7 @@ A request is `{"pipeline": id, "prompt": text, "adapters": {kind: adapter id}, "
 `choices` are optional. It can name a pipeline this server offers (offered.json), an adapter the machine config has and
 that fits the kind of stage it is for, and the choices that pipeline declares with values inside the declaration. Any
 other key is refused, so a request cannot carry a command, a path or an environment (docs/adapters.md, "Trust rule").
+`regenerated_from` (a run id) is optional: the run this one repeats with other models; the recipe keeps it so the two link.
 The recipe holds the prompt, the adapters named and every choice with its value (a declared default where the request
 named none).
 """
@@ -12,13 +13,13 @@ import re
 from pathlib import Path
 from typing import Any
 
-from authoring import generation_file
+from authoring import generation_file, run_view
 from authoring.offered import Offer, offers
 from authoring.pipeline_catalog import machine_adapters
 from core.errors import Invalid, NotFound
 from export import provenance
 
-REQUEST_KEYS = ("pipeline", "prompt", "adapters", "choices")
+REQUEST_KEYS = ("pipeline", "prompt", "adapters", "choices", "regenerated_from")
 MAX_TEXT = 20000
 MAX_NAME = 100
 ADAPTER_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,79}")
@@ -123,6 +124,13 @@ def check(
         raise Invalid(f"/prompt: expected text of 1 to {MAX_TEXT} characters", field="/prompt")
     adapters = _adapters(_object(body, "adapters"), offer)
     recipe: dict[str, Any] = {"prompt": prompt, "adapters": adapters, "choices": choices}
+    again = body.get("regenerated_from")
+    if again is not None:
+        if not isinstance(again, str) or not run_view.run_exists(runs_root, again):
+            raise Invalid(
+                "/regenerated_from: expected the id of a run that exists", field="/regenerated_from"
+            )
+        recipe["regenerated_from"] = again
     if "start_image" in choices:
         recipe["start_image"] = _start_image(choices["start_image"], chosen, runs_root)
     return offer.id, recipe

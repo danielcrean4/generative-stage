@@ -1,0 +1,24 @@
+{
+  "kinds": [
+    {
+      "id": "conversation",
+      "label": "Conversation",
+      "plural_label": "Conversations",
+      "schema": "conversation.schema.json",
+      "family": "script",
+      "form": "branching",
+      "title_field": "name",
+      "icon": "forum"
+    },
+    {
+      "id": "scene",
+      "label": "Scene",
+      "plural_label": "Scenes",
+      "schema": "scene.schema.json",
+      "family": "stage",
+      "title_field": "name",
+      "brief_field": "brief",
+      "icon": "view_in_ar"
+    }
+  ]
+}

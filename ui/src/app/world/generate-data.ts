@@ -59,6 +59,19 @@ export class GenerateData {
     return null;
   }
 
+  /** Cancel the run while it waits for tonight. Resolves the API's message, or null. */
+  async cancel(): Promise<string | null> {
+    const id = this.job()?.job.id;
+    if (!id) return null;
+    try {
+      await firstValueFrom(this.api.cancelJob(this.slug, id));
+      this.job.set(await firstValueFrom(this.api.job(this.slug, id)));
+      return null;
+    } catch (err) {
+      return toWorldError(err).message;
+    }
+  }
+
   stop(): void {
     this.stopped = true;
   }

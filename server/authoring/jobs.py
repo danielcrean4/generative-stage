@@ -7,6 +7,7 @@ of this tool (pipeline `asset_job`, `icon_job` or `heads_bodies_job`) is still l
 it is not offered and cannot be run again.
 """
 
+import logging
 import queue
 import threading
 from collections.abc import Callable
@@ -18,6 +19,8 @@ from authoring.machine_config import MachineConfig
 from authoring.offered import offers
 from authoring.pipeline_job import describe_pipeline_steps, run_pipeline_job
 from authoring.steps import StepInfo
+
+log = logging.getLogger(__name__)
 
 
 def describe_steps(
@@ -49,6 +52,9 @@ class Dispatcher:
     def __init__(self, config: MachineConfig) -> None:
         self.queue: queue.Queue[RunRef] = queue.Queue()
         self.config = config
+        self._running = (
+            threading.Lock()
+        )  # one run at a time, whoever asks (the worker or the spool)
 
     def start(self) -> None:
         threading.Thread(target=self._worker, daemon=True).start()
@@ -77,12 +83,28 @@ class Dispatcher:
         while True:
             self.run_next()
 
+    def run_now(self, ref: RunRef) -> str:
+        """Run one run on the calling thread, after any run in hand, and return its final status. The spool's
+        studio-run job calls this through the API: the spool decides when (night, Godot, the gate), this does the run."""
+        self._run_one(ref)
+        return str(ref.store.get_run(ref.run_id)["status"])
+
     def _run_one(self, ref: RunRef) -> None:
+        with self._running:
+            self._run_locked(ref)
+
+    def _run_locked(self, ref: RunRef) -> None:
         store = ref.store
+        log.info("run %s of job %s started", ref.run_id, ref.job_id)
         store.update_run(ref.run_id, status="running")
         try:
             job = store.job(ref.job_id)
             if job["pipeline"] not in offers():
+                log.warning(
+                    "run %s: pipeline %r is not offered by this version",
+                    ref.run_id,
+                    job["pipeline"],
+                )
                 store.update_run(
                     ref.run_id,
                     status="failed",
@@ -91,12 +113,23 @@ class Dispatcher:
                 return
             run_pipeline_job(store, job, ref.run_id, ref.job_id, self.config)
         except Exception as exc:  # noqa: BLE001 - always surface to the UI, never die silently
+            log.error("run %s of job %s failed: %s", ref.run_id, ref.job_id, exc, exc_info=exc)
             store.update_run(ref.run_id, status="failed", log_tail=str(exc))
         status = store.get_run(ref.run_id)["status"]
+        log.log(
+            logging.INFO if status != "failed" else logging.WARNING,
+            "run %s of job %s ended: %s",
+            ref.run_id,
+            ref.job_id,
+            status,
+        )
         if ref.finished is not None and status in ("succeeded", "failed"):
             try:
                 ref.finished(status)
             except Exception as exc:  # noqa: BLE001 - the run stands; say why the link is missing
+                log.error(
+                    "run %s: could not attach to its entity: %s", ref.run_id, exc, exc_info=exc
+                )
                 run = store.get_run(ref.run_id)
                 note = f"{status}, but it could not be attached to its entity: {exc}"
                 store.update_run(ref.run_id, log_tail=f"{run['log_tail']}\n{note}".strip())

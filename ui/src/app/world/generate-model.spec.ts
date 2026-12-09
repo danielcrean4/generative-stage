@@ -1,5 +1,5 @@
-import { adapterKinds, adapterOptions, choiceList, formFor, problems, promptFor, requestOf, statusWords } from './generate-model';
-import { Adapter, Pipeline } from './world-models';
+import { isActive, adapterKinds, adapterOptions, choiceList, formFor, formFromRecipe, problems, promptFor, requestOf, statusWords } from './generate-model';
+import { Adapter, Pipeline, Recipe } from './world-models';
 
 const prop: Pipeline = {
   id: 'prop',
@@ -87,5 +87,42 @@ describe('generate model', () => {
     expect(promptFor('Key', '')).toBe('Key');
     expect(promptFor('Key', undefined)).toBe('Key');
     expect(statusWords('queued')).toBe('Waiting to start');
+  });
+});
+
+describe('formFromRecipe', () => {
+  const recipe = (extra: Partial<Recipe> = {}): Recipe => ({
+    run_id: 'r1',
+    source: 'job',
+    pipeline: 'prop',
+    prompt: 'a pile spear',
+    choices: { seed: 7, style: 'clay' },
+    adapters: { image: 'b-image' },
+    from_run: null,
+    note: null,
+    ...extra,
+  });
+
+  it('fills the prompt and the choices and leaves the models open', () => {
+    const made = formFromRecipe([prop], recipe(), 'fallback', []);
+    expect(made?.form.prompt).toBe('a pile spear');
+    expect(made?.form.choices).toMatchObject({ seed: 7, style: 'clay' });
+    expect(made?.form.adapters['image']).not.toBe('b-image');
+    expect(made?.kept).toEqual(['seed', 'style']);
+  });
+
+  it('names the choices that no longer fit and falls back to the record prompt', () => {
+    const made = formFromRecipe([prop], recipe({ prompt: ' ', choices: { seed: 500, style: 'marble' } }), 'fallback', []);
+    expect(made?.form.prompt).toBe('fallback');
+    expect(made?.dropped).toEqual(['seed', 'style']);
+  });
+});
+
+describe('a run held for tonight', () => {
+  it('is in words, and is still being watched', () => {
+    expect(statusWords('waiting')).toBe('Waiting for tonight');
+    expect(statusWords('cancelled')).toBe('Cancelled');
+    expect(isActive('waiting')).toBe(true);
+    expect(isActive('cancelled')).toBe(false);
   });
 });

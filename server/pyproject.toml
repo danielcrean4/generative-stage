@@ -40,7 +40,8 @@ select = ["E", "F", "W", "I", "B", "UP"]
 ignore = ["E501"]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/test_notes_api.py" = ["F811"]  # reuses the api and project fixtures of test_api_v1
+"tests/test_notes_api.py" = ["F811"]
+"tests/test_dialogue_api.py" = ["F811"]  # reuses the api and project fixtures of test_api_v1
 
 [tool.mypy]
 files = ["authoring", "tools", "mcp_server", "../core", "../export"]

@@ -1,0 +1,70 @@
+<app-world-gate>
+  <section class="world-page game-page" data-page="game">
+    <header class="page-head">
+      <h2>{{ w.title }}</h2>
+      <button type="button" class="act" data-testid="game-add" (click)="openNew()">{{ w.add }}</button>
+    </header>
+    <p class="intro">{{ w.intro }}</p>
+    @if (error(); as e) { <p class="error" role="alert" data-testid="game-error">{{ e }}</p> }
+    @if (note(); as n) { <p class="note" role="status" data-testid="game-note">{{ n }}</p> }
+
+    @if (form(); as f) {
+      <form class="source-form" data-testid="game-form" (submit)="$event.preventDefault(); save()">
+        <label>{{ w.id }} <input name="id" [value]="f.draft.id" [disabled]="f.original !== null" (input)="field('id', $any($event.target).value)" /></label>
+        <label>{{ w.name }} <input name="name" [value]="f.draft.name" (input)="field('name', $any($event.target).value)" /></label>
+        <label>{{ w.adapter }}
+          <select name="adapter" [value]="f.draft.adapter" (change)="field('adapter', $any($event.target).value)">
+            @for (a of adapters; track a) { <option [value]="a">{{ a }}</option> }
+          </select>
+        </label>
+        <label class="wide">{{ w.root }} <input name="root" [value]="f.draft.root" (input)="field('root', $any($event.target).value)" /></label>
+        <label>{{ w.speakers }} <input name="speakers" [value]="f.draft.speakers" (input)="field('speakers', $any($event.target).value)" /></label>
+        <label>{{ w.dialogue }} <input name="dialogue" [value]="f.draft.dialogue" (input)="field('dialogue', $any($event.target).value)" /></label>
+        <label>{{ w.portraits }} <input name="portraits" [value]="f.draft.portraits" (input)="field('portraits', $any($event.target).value)" /></label>
+        <label class="wide check"><input type="checkbox" name="writable" [checked]="f.draft.writable" (change)="field('writable', $any($event.target).checked)" /> {{ w.writable }}</label>
+        <div class="row">
+          <button type="submit" class="act primary" data-testid="game-save" [disabled]="busy()">{{ w.save }}</button>
+          <button type="button" class="act" (click)="form.set(null)">{{ w.cancel }}</button>
+        </div>
+      </form>
+    }
+
+    @for (s of sources(); track s.id) {
+      <article class="source" [attr.data-source]="s.id">
+        <h3>{{ s.name }}</h3>
+        <dl>
+          <dt>{{ w.root }}</dt><dd>{{ s.root }}</dd>
+          <dt>{{ w.commit }}</dt><dd>@if (s.commit) { {{ s.commit }}@if (s.dirty) { (with changes) } } @else { {{ w.noGit }} }</dd>
+          <dt>{{ w.newest }}</dt><dd>{{ s.newest_change ?? '—' }}</dd>
+        </dl>
+        <p class="copies" [class.behind]="s.copies.behind > 0" data-testid="game-copies">{{ w.copies(s.copies.total, s.copies.behind) }}</p>
+        <div class="row">
+          <button type="button" class="act" data-testid="game-check" [disabled]="busy() || s.copies.total === 0" (click)="check(s)">{{ busy() ? w.checking : w.check }}</button>
+          <button type="button" class="act" (click)="openEdit(s)">{{ w.edit }}</button>
+          <button type="button" class="act" (click)="remove(s)">{{ w.remove }}</button>
+        </div>
+        @if (previews()[s.id]; as list) {
+          @if (changed(s).length === 0) {
+            <p class="muted" data-testid="game-nothing">{{ w.nothing }}</p>
+          } @else {
+            <ul class="changes" data-testid="game-changes">
+              @for (c of changed(s); track c.record) {
+                <li [attr.data-record]="c.record">
+                  <label>
+                    <input type="checkbox" [disabled]="c.state !== 'changed'" [checked]="ticked().has(c.record)" (change)="tick(c.record)" />
+                    <strong>{{ c.title }}</strong>
+                  </label>
+                  <span class="words">{{ changeWords(c) }}</span>
+                  @if (c.edited && c.state === 'changed') { <span class="warn">{{ w.edited }}</span> }
+                </li>
+              }
+            </ul>
+            <button type="button" class="act primary" data-testid="game-apply" [disabled]="busy() || ticked().size === 0" (click)="apply(s)">{{ w.apply }}</button>
+          }
+        }
+      </article>
+    } @empty {
+      @if (!form()) { <p class="empty" data-testid="game-none">{{ w.none }}</p> }
+    }
+  </section>
+</app-world-gate>
