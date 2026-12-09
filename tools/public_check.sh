@@ -4,7 +4,8 @@
 #   tools/public_check.sh --diff BASE  scan only lines added since BASE (a git revision)
 # Patterns are in tools/public_denylist.txt (extended regex, case-insensitive, # comments), plus a private list kept
 # outside the repository for names that listing here would itself leak: $GENSTAGE_PRIVATE_DENYLIST, else
-# ~/.config/generative-stage/private_denylist.txt (skipped with a note when absent). The tracked list is not scanned.
+# ~/.config/generative-stage/private_denylist.txt; without it the scan refuses (exit 2) unless
+# GENSTAGE_PUBLIC_CHECK_TRACKED_ONLY=1 says the tracked patterns alone are enough (a contributor without the list). The tracked list is not scanned.
 # Prints file:line:text for each match and exits 1 if there is any.
 set -euo pipefail
 
@@ -18,7 +19,8 @@ trap 'rm -f "$patterns"' EXIT
 private="${GENSTAGE_PRIVATE_DENYLIST:-$HOME/.config/generative-stage/private_denylist.txt}"
 grep -vE '^[[:space:]]*(#|$)' "$deny" > "$patterns" || true
 if [ -f "$private" ]; then grep -vE '^[[:space:]]*(#|$)' "$private" >> "$patterns" || true
-else echo "public_check: no private list at $private (only the tracked patterns are checked)" >&2; fi
+elif [ "${GENSTAGE_PUBLIC_CHECK_TRACKED_ONLY:-}" = 1 ]; then echo "public_check: no private list at $private; tracked patterns only, as asked" >&2
+else echo "public_check: no private list at $private: copy it from the maintainer's machine, or set GENSTAGE_PUBLIC_CHECK_TRACKED_ONLY=1 for the tracked patterns alone" >&2; exit 2; fi
 [ -s "$patterns" ] || { echo "public_check: $deny has no patterns" >&2; exit 2; }
 
 mode="tree"

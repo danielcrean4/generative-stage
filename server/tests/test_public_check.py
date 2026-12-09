@@ -29,7 +29,8 @@ def repo(tmp_path: Path) -> Path:
 
 
 def run(repo: Path, *args: str, private: Path | None = None) -> subprocess.CompletedProcess[str]:
-    env = {**os.environ, "GENSTAGE_PRIVATE_DENYLIST": str(private or repo / "no-private-list")}
+    env = {**os.environ, "GENSTAGE_PRIVATE_DENYLIST": str(private or repo / "no-private-list"),
+           "GENSTAGE_PUBLIC_CHECK_TRACKED_ONLY": "1"}
     return subprocess.run(
         ["bash", str(repo / "tools" / "public_check.sh"), *args],
         cwd=repo, capture_output=True, text=True, check=False, env=env,
@@ -78,3 +79,11 @@ def test_the_private_list_outside_the_repo_is_read_too(repo: Path, tmp_path_fact
     assert run(repo).returncode == 0  # the tracked list alone does not know it
     done = run(repo, private=private)
     assert done.returncode == 1 and done.stdout.startswith("ok.txt:1:")
+
+
+def test_a_missing_private_list_refuses_unless_asked_for_tracked_only(repo: Path) -> None:
+    env = {**os.environ, "GENSTAGE_PRIVATE_DENYLIST": str(repo / "nowhere")}
+    env.pop("GENSTAGE_PUBLIC_CHECK_TRACKED_ONLY", None)
+    done = subprocess.run(["bash", str(repo / "tools" / "public_check.sh")], cwd=repo, capture_output=True, text=True,
+                          check=False, env=env)
+    assert done.returncode == 2 and "TRACKED_ONLY" in done.stderr
