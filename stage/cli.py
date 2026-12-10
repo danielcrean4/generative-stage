@@ -5,6 +5,8 @@ Exit codes of a single job: 0 accepted, 2 rejected, 1 error. KIND is a built-in 
 import argparse
 import json
 import logging
+import os
+import shlex
 import subprocess
 import sys
 import time
@@ -32,8 +34,24 @@ def run_direct(kind, job_path):
     return {'accepted': 0, 'rejected': 2}.get(res['status'], 1)
 
 
+def lint_refusal(jobs_file):
+    """The jobs-file lint's output when it refuses, else None. GENSTAGE_PROMPT_LINT names a command that is run with the
+    jobs file as its last argument (a project's prompt lint); unset, nothing is checked. Prevents a batch whose prompts
+    the project has already ruled out from waiting a night for the GPU."""
+    lint = os.environ.get('GENSTAGE_PROMPT_LINT')
+    if not lint:
+        return None
+    done = subprocess.run(shlex.split(lint) + [str(jobs_file)], capture_output=True, text=True)
+    return None if done.returncode == 0 else (done.stdout + done.stderr).strip() or f'exit {done.returncode}'
+
+
 def enqueue(args):
     kinds.check(args.kind)
+    refusal = lint_refusal(Path(args.jobs).resolve())
+    if refusal:
+        log.error('enqueue %s refused by GENSTAGE_PROMPT_LINT: %s', args.jobs, refusal)
+        print(json.dumps({'queued': 0, 'refused': 'GENSTAGE_PROMPT_LINT', 'lint': refusal}))
+        return 1
     jobs = json.loads(Path(args.jobs).read_text())
     jobs = jobs if isinstance(jobs, list) else [jobs]
     jobs_file = Path(args.jobs).resolve()

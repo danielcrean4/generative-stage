@@ -50,6 +50,9 @@ machine config defaults to this repository's `bin/stage`). The code is the top-l
     bin/stage KIND --job job.json                      one job now, outside the queue
     bin/stage cancel KIND ID | status [--json] | results [--since 24h] [--json]
 
+`GENSTAGE_PROMPT_LINT`, when set, is a command run on the jobs file before `enqueue` queues anything (a project's prompt
+lint); a non-zero exit refuses the whole file.
+
 State lives under `STAGE_STATE` (default `~/.local/state/generative-stage`): `queue/{pending,running,done,failed}/`, `queue/STOP`
 (ends the run after the job in hand), `queue/skip.json` (`{"ids": [], "patterns": []}` holds jobs back) and the append-only
 `results.jsonl`. A job is `{id, ...}`; its output goes to `output_dir` (default `STAGE_STATE/out/<kind>/<id>`). The result

@@ -150,6 +150,18 @@ class Controls(Base):
         info = json.loads(call('enqueue', 'echo', jobs)[1])
         self.assertEqual((info['ids'], info['skipped']), (['new'], 1))
 
+    def test_prompt_lint_refuses_before_anything_is_queued(self):
+        jobs = self.jobs([{'id': 'p', 'prompt': 'grim'}])
+        lint = Path(self.dir) / 'lint.py'
+        lint.write_text('import json, sys\nsys.exit("banned" if "grim" in open(sys.argv[1]).read() else 0)\n')
+        os.environ['GENSTAGE_PROMPT_LINT'] = f'python3 {lint}'
+        try:
+            code, out = call('enqueue', 'echo', jobs)
+            self.assertEqual((code, json.loads(out)['refused'], len(spool.entries('pending'))), (1, 'GENSTAGE_PROMPT_LINT', 0))
+            self.assertEqual(call('enqueue', 'echo', self.jobs([{'id': 'q', 'prompt': 'cheerful'}], 'q.json'))[0], 0)
+        finally:
+            del os.environ['GENSTAGE_PROMPT_LINT']
+
     def test_night_window(self):
         call('enqueue', 'echo-gpu', self.jobs([{'id': 'g'}]))  # GPU kind: night by default
         self.assertEqual(spool.entries('pending')[0][1]['when'], 'night')
