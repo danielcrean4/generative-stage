@@ -40,6 +40,8 @@ def entries(state):
     """(path, envelope) of each job file in a state, oldest first; unreadable files are skipped."""
     rows: list[Any] = []
     for path in sorted((queue_dir() / state).glob('*.json')):
+        if path.name.endswith('.job.json'):   # the runner's copy of the inner job beside a running entry, not an entry
+            continue
         try:
             rows.append((path, json.loads(path.read_text())))
         except (OSError, ValueError):
